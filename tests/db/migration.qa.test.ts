@@ -14,6 +14,16 @@ const expectedTables = [
   'commitments', 'commitment_contacts', 'waitlist_entries', 'public_group_reviews',
 ];
 
+const qaEndpoint = {
+  hostname: '127.0.0.1',
+  port: '5432',
+  database: 'nashtarek_db_qa',
+  user: 'qa_runner',
+  password: 'local_service_only',
+};
+
+const caseOptions = { timeout: 60_000 };
+
 let pool: pg.Pool | undefined;
 let client: pg.PoolClient | undefined;
 let applyError: PgError | undefined;
@@ -24,32 +34,61 @@ function db(): pg.PoolClient {
   return client;
 }
 
+const pgName = (name: string) => (name.length <= 63 ? name : name.slice(0, 63));
+
+async function runMigrator(): Promise<void> {
+  const raw = process.env.DB_QA_DATABASE_URL;
+  assert.ok(raw, 'DB_QA_DATABASE_URL must be set when the DB QA suite executes');
+  const migratorPool = new pg.Pool({ connectionString: raw, max: 1 });
+  try {
+    await migrate(drizzle(migratorPool), { migrationsFolder: drizzleDir });
+  } finally {
+    await migratorPool.end();
+  }
+}
+
+async function inStatementSavepoint(run: () => Promise<unknown>): Promise<PgError | undefined> {
+  let caught: PgError | undefined;
+  await db().query('savepoint stmt_guard');
+  try {
+    await run();
+  } catch (error) {
+    caught = error as PgError;
+  } finally {
+    await db().query('rollback to savepoint stmt_guard');
+    await db().query('release savepoint stmt_guard');
+  }
+  return caught;
+}
+
 async function expectViolation(
   run: () => Promise<unknown>,
   code: string,
   constraint?: string,
 ): Promise<void> {
-  await assert.rejects(
-    run,
-    (error: unknown) => {
-      const pgError = error as PgError;
-      assert.equal(
-        pgError.code,
-        code,
-        `expected SQLSTATE ${code}, got ${pgError.code ?? '?'}: ${pgError.message ?? ''}`,
-      );
-      if (constraint) assert.equal(pgError.constraint, constraint);
-      return true;
-    },
+  const caught = await inStatementSavepoint(run);
+  assert.ok(caught, 'expected the statement to violate a constraint, but it succeeded');
+  assert.equal(
+    caught.code,
+    code,
+    `expected SQLSTATE ${code}, got ${caught.code ?? '?'}: ${caught.message ?? ''}`,
   );
+  if (constraint) {
+    assert.equal(caught.constraint, pgName(constraint), `expected constraint ${pgName(constraint)}`);
+  }
 }
 
-async function inSavepoint(run: () => Promise<void>): Promise<void> {
+async function expectUniqueViolation(run: () => Promise<unknown>, name: string): Promise<void> {
+  await expectViolation(run, '23505', name);
+}
+
+async function inCaseFixture(run: () => Promise<void>): Promise<void> {
   await db().query('savepoint qa_case');
   try {
     await run();
   } finally {
     await db().query('rollback to savepoint qa_case');
+    await db().query('release savepoint qa_case');
   }
 }
 
@@ -167,18 +206,6 @@ async function insertSupplierConfirmation(
   );
 }
 
-async function expectUniqueViolation(run: () => Promise<unknown>, constraint: string): Promise<void> {
-  await assert.rejects(
-    run,
-    (error: unknown) => {
-      const pgError = error as PgError;
-      assert.equal(pgError.code, '23500', `expected unique-violation SQLSTATE 23500, got ${pgError.code ?? '?'}`);
-      assert.equal(pgError.constraint, constraint);
-      return true;
-    },
-  );
-}
-
 async function appliedCount(): Promise<number> {
   let total = 0;
   for (const qualified of ['drizzle.__drizzle_migrations', 'public.__drizzle_migrations']) {
@@ -192,17 +219,29 @@ async function appliedCount(): Promise<number> {
 }
 
 before(async () => {
-  if (!process.env.DATABASE_URL) {
-    skipReason = 'DATABASE_URL not configured; DB QA runs in the db-qa workflow with an ephemeral PostgreSQL service';
+  const explicit = process.env.DB_QA_DATABASE_URL;
+  if (!explicit) {
+    skipReason = 'DB_QA_DATABASE_URL not set; DB integration QA runs only in the db-qa workflow with the disposable PostgreSQL service';
     return;
   }
-  pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const parsed = new URL(explicit);
+  const problems: string[] = [];
+  if (parsed.hostname !== qaEndpoint.hostname) problems.push(`host must be ${qaEndpoint.hostname}, received ${parsed.hostname}`);
+  if (parsed.port !== qaEndpoint.port) problems.push(`port must be ${qaEndpoint.port}, received ${parsed.port}`);
+  if (parsed.pathname !== `/${qaEndpoint.database}`) problems.push(`database must be ${qaEndpoint.database}`);
+  if (parsed.username !== qaEndpoint.user) problems.push(`user must be ${qaEndpoint.user}, received ${parsed.username}`);
+  if (parsed.password !== qaEndpoint.password) problems.push('credential mismatch for the disposable QA service');
+  if (problems.length > 0) {
+    throw new Error(`DB_QA_DATABASE_URL does not point at the disposable QA service: ${problems.join('; ')}`);
+  }
+  pool = new pg.Pool({ connectionString: explicit, max: 1 });
   try {
-    await migrate(drizzle(pool), { migrationsFolder: drizzleDir });
+    await runMigrator();
   } catch (error) {
     applyError = error as PgError;
   }
   client = await pool.connect();
+  await client.query('set statement_timeout = 10000');
   await client.query('begin');
 });
 
@@ -214,7 +253,7 @@ after(async () => {
   await pool?.end();
 });
 
-test('migration applies cleanly to a fresh database', async (t) => {
+test('migration applies cleanly to a fresh database', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) {
     assert.fail(`migration apply failed: SQLSTATE ${applyError.code ?? '?'}: ${applyError.message ?? 'unknown error'}`);
@@ -225,19 +264,19 @@ test('migration applies cleanly to a fresh database', async (t) => {
   }
 });
 
-test('second migrator run is a no-op', async (t) => {
+test('second migrator run is a no-op', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
   const beforeCount = await appliedCount();
   assert.equal(beforeCount, 1, 'expected exactly one recorded migration');
-  await migrate(drizzle(pool as pg.Pool), { migrationsFolder: drizzleDir });
+  await runMigrator();
   assert.equal(await appliedCount(), beforeCount);
 });
 
-test('platform policy is a singleton and defaults to closed', async (t) => {
+test('platform policy is a singleton and defaults to closed', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const created = await db().query<Record<string, unknown>>('insert into platform_policy default values returning *');
     const row = created.rows[0];
     assert.equal(row.id, 1);
@@ -247,14 +286,17 @@ test('platform policy is a singleton and defaults to closed', async (t) => {
     assert.equal(row.guest_pilot_enabled, false);
     assert.equal(row.private_intake, false);
     assert.equal(row.public_intake, false);
-    await expectViolation(() => db().query('insert into platform_policy (id) values ($1)', [2]), '23514', 'policy_singleton');
+    await expectViolation(
+      () => db().query('insert into platform_policy (id) values ($1)', [2]),
+      '23514', 'policy_singleton',
+    );
   });
 });
 
-test('guest buyer mode is guarded by the pilot flag', async (t) => {
+test('guest buyer mode is guarded by the pilot flag', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     await expectViolation(
       () => db().query("insert into platform_policy (id, buyer_mode, guest_pilot_enabled) values (1, 'guest', false)"),
       '23514', 'policy_guest_guard',
@@ -266,32 +308,38 @@ test('guest buyer mode is guarded by the pilot flag', async (t) => {
   });
 });
 
-test('composite foreign keys isolate group and terms version', async (t) => {
+test('composite foreign keys isolate group and terms version', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const organizer = await insertUser();
     const buyer = await insertUser();
     const groupWithTerms = await insertGroup(organizer);
     const otherGroup = await insertGroup(organizer);
     await insertTerms(groupWithTerms, { version: 1 });
     await expectViolation(
-      () => insertCommitment(groupWithTerms, 2, buyer), '23503', 'commitments_group_id_terms_version_group_terms_group_id_version_fk',
+      () => insertCommitment(groupWithTerms, 2, buyer),
+      '23503', 'commitments_group_id_terms_version_group_terms_group_id_version_fk',
     );
     await expectViolation(
-      () => insertCommitment(otherGroup, 1, buyer), '23503', 'commitments_group_id_terms_version_group_terms_group_id_version_fk',
+      () => insertCommitment(otherGroup, 1, buyer),
+      '23503', 'commitments_group_id_terms_version_group_terms_group_id_version_fk',
     );
     await expectViolation(
-      () => insertWaitlist(groupWithTerms, 2, buyer), '23503', 'waitlist_entries_group_id_terms_version_group_terms_group_id_version_fk',
+      () => insertWaitlist(groupWithTerms, 2, buyer),
+      '23503', 'waitlist_entries_group_id_terms_version_group_terms_group_id_version_fk',
     );
     await expectViolation(
-      () => insertWaitlist(otherGroup, 1, buyer), '23503', 'waitlist_entries_group_id_terms_version_group_terms_group_id_version_fk',
+      () => insertWaitlist(otherGroup, 1, buyer),
+      '23503', 'waitlist_entries_group_id_terms_version_group_terms_group_id_version_fk',
     );
     await expectViolation(
-      () => insertSupplierConfirmation(groupWithTerms, 2, organizer), '23503', 'supplier_confirmations_group_id_terms_version_group_terms_group_id_version_fk',
+      () => insertSupplierConfirmation(groupWithTerms, 2, organizer),
+      '23503', 'supplier_confirmations_group_id_terms_version_group_terms_group_id_version_fk',
     );
     await expectViolation(
-      () => insertReview(groupWithTerms, 2, organizer), '23503', 'public_group_reviews_group_id_terms_version_group_terms_group_id_version_fk',
+      () => insertReview(groupWithTerms, 2, organizer),
+      '23503', 'public_group_reviews_group_id_terms_version_group_terms_group_id_version_fk',
     );
     await expectViolation(
       () => db().query('insert into current_group_terms (group_id, version) values ($1, 2)', [groupWithTerms]),
@@ -301,10 +349,10 @@ test('composite foreign keys isolate group and terms version', async (t) => {
   });
 });
 
-test('group terms reject invalid capacity, price, receipt options, and blank product', async (t) => {
+test('group terms reject invalid capacity, price, receipt options, and blank product', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const organizer = await insertUser();
     const group = await insertGroup(organizer);
     await expectViolation(() => insertTerms(group, { minimumUnits: 0 }), '23514', 'terms_capacity');
@@ -318,10 +366,10 @@ test('group terms reject invalid capacity, price, receipt options, and blank pro
   });
 });
 
-test('commitment rejects invalid quantity, quote components, and mismatched totals', async (t) => {
+test('commitment rejects invalid quantity, quote components, and mismatched totals', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const organizer = await insertUser();
     const buyer = await insertUser();
     const group = await insertGroup(organizer);
@@ -334,38 +382,42 @@ test('commitment rejects invalid quantity, quote components, and mismatched tota
   });
 });
 
-test('only one active commitment per buyer per group', async (t) => {
+test('only one active commitment per buyer per group', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const organizer = await insertUser();
     const buyer = await insertUser();
     const group = await insertGroup(organizer);
     await insertTerms(group, { version: 1 });
     await insertCommitment(group, 1, buyer, { quantity: 1 });
-    await expectUniqueViolation(() => insertCommitment(group, 1, buyer, { quantity: 2 }), 'commitment_one_active_per_buyer');
+    await expectUniqueViolation(
+      () => insertCommitment(group, 1, buyer, { quantity: 2 }), 'commitment_one_active_per_buyer',
+    );
     await insertCommitment(group, 1, buyer, { quantity: 1, status: 'WITHDRAWN' });
   });
 });
 
-test('only one active waitlist entry per buyer per group', async (t) => {
+test('only one active waitlist entry per buyer per group', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const organizer = await insertUser();
     const buyer = await insertUser();
     const group = await insertGroup(organizer);
     await insertTerms(group, { version: 1 });
     await insertWaitlist(group, 1, buyer, { desired: 2 });
-    await expectUniqueViolation(() => insertWaitlist(group, 1, buyer, { desired: 1 }), 'waitlist_one_active_per_buyer');
+    await expectUniqueViolation(
+      () => insertWaitlist(group, 1, buyer, { desired: 1 }), 'waitlist_one_active_per_buyer',
+    );
     await insertWaitlist(group, 1, buyer, { desired: 1, status: 'CANCELLED' });
   });
 });
 
-test('waitlist enforces units bounds and offer pairing', async (t) => {
+test('waitlist enforces units bounds and offer pairing', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const organizer = await insertUser();
     const buyer = await insertUser();
     const group = await insertGroup(organizer);
@@ -384,10 +436,10 @@ test('waitlist enforces units bounds and offer pairing', async (t) => {
   });
 });
 
-test('private links reject invalid digests, allow one active link, and rotate after revoke', async (t) => {
+test('private links reject invalid digests, allow one active link, and rotate after revoke', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const organizer = await insertUser();
     const group = await insertGroup(organizer);
     const digest = 'a'.repeat(64);
@@ -401,19 +453,28 @@ test('private links reject invalid digests, allow one active link, and rotate af
   });
 });
 
-test('public review and supplier evidence bind to the exact terms version', async (t) => {
+test('public review and supplier evidence bind to the exact terms version', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   if (applyError) return t.skip('initial migration apply failed');
-  await inSavepoint(async () => {
+  await inCaseFixture(async () => {
     const organizer = await insertUser();
     const reviewer = await insertUser();
     const group = await insertGroup(organizer);
     const otherGroup = await insertGroup(organizer);
     await insertTerms(group, { version: 1 });
-    await expectViolation(() => insertReview(group, 2, reviewer), '23503', 'public_group_reviews_group_id_terms_version_group_terms_group_id_version_fk');
-    await expectViolation(() => insertReview(otherGroup, 1, reviewer), '23503', 'public_group_reviews_group_id_terms_version_group_terms_group_id_version_fk');
+    await expectViolation(
+      () => insertReview(group, 2, reviewer),
+      '23503', 'public_group_reviews_group_id_terms_version_group_terms_group_id_version_fk',
+    );
+    await expectViolation(
+      () => insertReview(otherGroup, 1, reviewer),
+      '23503', 'public_group_reviews_group_id_terms_version_group_terms_group_id_version_fk',
+    );
     await insertReview(group, 1, reviewer);
-    await expectViolation(() => insertSupplierConfirmation(group, 2, organizer), '23503', 'supplier_confirmations_group_id_terms_version_group_terms_group_id_version_fk');
+    await expectViolation(
+      () => insertSupplierConfirmation(group, 2, organizer),
+      '23503', 'supplier_confirmations_group_id_terms_version_group_terms_group_id_version_fk',
+    );
     await insertSupplierConfirmation(group, 1, organizer);
   });
 });

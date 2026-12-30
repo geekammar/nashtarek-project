@@ -28,9 +28,9 @@ CREATE TABLE "commitments" (
 	"confirmed_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "commitment_quantity_policy" CHECK ("commitments"."quantity" > 0 and "commitments"."policy_version" > 0),
-	CONSTRAINT "commitment_quote" CHECK ("commitments"."unit_price_piastres" between 1 and $1
-    and "commitments"."receipt_fee_piastres" between 0 and $2
-    and "commitments"."total_piastres" between 1 and $3
+	CONSTRAINT "commitment_quote" CHECK ("commitments"."unit_price_piastres" between 1 and 9007199254740991
+    and "commitments"."receipt_fee_piastres" between 0 and 9007199254740991
+    and "commitments"."total_piastres" between 1 and 9007199254740991
     and "commitments"."total_piastres"::numeric = "commitments"."unit_price_piastres"::numeric * "commitments"."quantity" + "commitments"."receipt_fee_piastres")
 );
 --> statement-breakpoint
@@ -56,10 +56,10 @@ CREATE TABLE "group_terms" (
 	CONSTRAINT "terms_version_positive" CHECK ("group_terms"."version" > 0),
 	CONSTRAINT "terms_capacity" CHECK ("group_terms"."minimum_units" > 0 and "group_terms"."capacity_units" >= "group_terms"."minimum_units"),
 	CONSTRAINT "terms_product_nonempty" CHECK (length(trim("group_terms"."product_name")) > 0 and length(trim("group_terms"."specifications")) > 0),
-	CONSTRAINT "terms_unit_price_range" CHECK ("group_terms"."unit_price_piastres" between 1 and $1),
+	CONSTRAINT "terms_unit_price_range" CHECK ("group_terms"."unit_price_piastres" between 1 and 9007199254740991),
 	CONSTRAINT "terms_receipt_options" CHECK (("group_terms"."pickup_fee_piastres" is not null or "group_terms"."delivery_fee_piastres" is not null)
-    and ("group_terms"."pickup_fee_piastres" is null or "group_terms"."pickup_fee_piastres" between 0 and $1)
-    and ("group_terms"."delivery_fee_piastres" is null or "group_terms"."delivery_fee_piastres" between 0 and $2)),
+    and ("group_terms"."pickup_fee_piastres" is null or "group_terms"."pickup_fee_piastres" between 0 and 9007199254740991)
+    and ("group_terms"."delivery_fee_piastres" is null or "group_terms"."delivery_fee_piastres" between 0 and 9007199254740991)),
 	CONSTRAINT "terms_cutoff_after_creation" CHECK ("group_terms"."cutoff_at" > "group_terms"."created_at")
 );
 --> statement-breakpoint

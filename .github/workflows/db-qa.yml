@@ -37,7 +37,7 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     env:
-      DATABASE_URL: postgres://qa_runner:local_service_only@127.0.0.1:5432/nashtarek_db_qa
+      DB_QA_DATABASE_URL: postgres://qa_runner:local_service_only@127.0.0.1:5432/nashtarek_db_qa
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -63,4 +63,15 @@ jobs:
 
       - name: Migration apply and constraint QA
         if: always()
-        run: node --test --test-reporter=spec tests/db/migration.qa.test.ts
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/db/migration.qa.test.ts | tee /tmp/db-qa.tap
+
+      - name: Require full DB QA pass with zero skipped tests
+        if: always()
+        run: |
+          grep -qx '# tests 12' /tmp/db-qa.tap
+          grep -qx '# pass 12' /tmp/db-qa.tap
+          grep -qx '# fail 0' /tmp/db-qa.tap
+          grep -qx '# skipped 0' /tmp/db-qa.tap
+          grep -qx '# cancelled 0' /tmp/db-qa.tap

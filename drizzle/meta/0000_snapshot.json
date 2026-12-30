@@ -1,5 +1,5 @@
 {
-  "id": "045dfbfe-6f34-43c2-8924-6a652e3c179d",
+  "id": "39ce1972-864f-4530-a7e0-c019289dffb0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -256,7 +256,7 @@
         },
         "commitment_quote": {
           "name": "commitment_quote",
-          "value": "\"commitments\".\"unit_price_piastres\" between 1 and $1\n    and \"commitments\".\"receipt_fee_piastres\" between 0 and $2\n    and \"commitments\".\"total_piastres\" between 1 and $3\n    and \"commitments\".\"total_piastres\"::numeric = \"commitments\".\"unit_price_piastres\"::numeric * \"commitments\".\"quantity\" + \"commitments\".\"receipt_fee_piastres\""
+          "value": "\"commitments\".\"unit_price_piastres\" between 1 and 9007199254740991\n    and \"commitments\".\"receipt_fee_piastres\" between 0 and 9007199254740991\n    and \"commitments\".\"total_piastres\" between 1 and 9007199254740991\n    and \"commitments\".\"total_piastres\"::numeric = \"commitments\".\"unit_price_piastres\"::numeric * \"commitments\".\"quantity\" + \"commitments\".\"receipt_fee_piastres\""
         }
       },
       "isRLSEnabled": false
@@ -435,11 +435,11 @@
         },
         "terms_unit_price_range": {
           "name": "terms_unit_price_range",
-          "value": "\"group_terms\".\"unit_price_piastres\" between 1 and $1"
+          "value": "\"group_terms\".\"unit_price_piastres\" between 1 and 9007199254740991"
         },
         "terms_receipt_options": {
           "name": "terms_receipt_options",
-          "value": "(\"group_terms\".\"pickup_fee_piastres\" is not null or \"group_terms\".\"delivery_fee_piastres\" is not null)\n    and (\"group_terms\".\"pickup_fee_piastres\" is null or \"group_terms\".\"pickup_fee_piastres\" between 0 and $1)\n    and (\"group_terms\".\"delivery_fee_piastres\" is null or \"group_terms\".\"delivery_fee_piastres\" between 0 and $2)"
+          "value": "(\"group_terms\".\"pickup_fee_piastres\" is not null or \"group_terms\".\"delivery_fee_piastres\" is not null)\n    and (\"group_terms\".\"pickup_fee_piastres\" is null or \"group_terms\".\"pickup_fee_piastres\" between 0 and 9007199254740991)\n    and (\"group_terms\".\"delivery_fee_piastres\" is null or \"group_terms\".\"delivery_fee_piastres\" between 0 and 9007199254740991)"
         },
         "terms_cutoff_after_creation": {
           "name": "terms_cutoff_after_creation",
