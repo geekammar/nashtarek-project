@@ -88,8 +88,9 @@ test('all three organizer steps are RTL and accessible at the configured and nar
   await page.goto('/preview/organizer');
   await expect(page.locator('html')).toHaveAttribute('dir','rtl');
   await expect(page.locator('html')).toHaveAttribute('lang','ar');
-  const original=page.viewportSize();
-  if(!original)throw new Error('Expected configured viewport');
+  const viewport=page.viewportSize();
+  if(!viewport)throw new Error('Expected configured viewport');
+  const original={...viewport};
   async function checkStep(slug:string){
     await assertNoHorizontalOverflow(page,slug);
     await assertAxe(page);
