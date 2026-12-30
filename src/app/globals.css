@@ -1,18 +1,2 @@
 @import '../design/tokens.css';
-* { box-sizing: border-box; }
-html { min-block-size: 100%; }
-body {
-  margin: 0;
-  background: var(--ns-background);
-  color: var(--ns-text);
-  font-family: var(--ns-font-arabic);
-  font-size: 1rem;
-  line-height: 1.7;
-}
-:focus-visible { outline: 2px solid var(--ns-focus); outline-offset: 2px; }
-.shell { min-block-size: 100svh; display: grid; place-items: center; padding: var(--ns-page-gutter); }
-.intro { inline-size: min(100%, 28rem); background: var(--ns-surface); border: 1px solid var(--ns-divider); border-radius: var(--ns-radius-card); padding: 1.5rem; text-align: start; }
-.intro h1 { font-size: 1.75rem; line-height: 1.55; margin: 0; }
-.intro p { margin-block: .5rem 0; }
-.status { color: var(--ns-text-secondary); font-size: .875rem; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+@import '../design/components.css';
