@@ -12,7 +12,9 @@ Tooling foundation only. Frontend, domain, auth and schema code is owned by Lead
 | React / ReactDOM | 19.3.1 | |
 | TypeScript | 5.9.3 | latest stable 5.x; TypeScript 7 is outside `eslint-config-next`'s supported peer range |
 | Tailwind CSS | 4.3.5 | stable v4 via `@tailwindcss/postcss`; source CSS is plain tokens so Tailwind is inert until Lead adopts it |
-| ESLint | 10.17.0 | flat config with `eslint-config-next` 16.5.3 |
+| ESLint | 9.39.5 | flat config with `eslint-config-next` 16.5.3 (latest 9.x; ESLint 10 is not yet supported by the bundled plugin peer ranges) |
+| Playwright | 1.66.1 | `@playwright/test`, Chromium only (mobile + desktop projects) |
+| axe-core (Playwright) | 4.14.1 | `@axe-core/playwright` accessibility scan |
 
 All versions are exact pins (no ranges) for reproducible installs.
 
@@ -20,9 +22,12 @@ All versions are exact pins (no ranges) for reproducible installs.
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm dev         # next dev
+pnpm start       # next start (production server; run pnpm build first)
 pnpm lint        # eslint .
 pnpm typecheck   # next typegen && tsc --noEmit
-pnpm test        # node --test tests/verification-policy.test.ts
+pnpm test        # node --test 'tests/**/*.test.ts' (discovers all unit tests)
+pnpm e2e         # playwright test (tests/e2e/; needs a server, started automatically)
 pnpm build       # next build
 ```
 
@@ -36,3 +41,17 @@ pnpm build       # next build
   - `actions/checkout` `fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09` (v5.1.0)
   - `pnpm/action-setup` `b906affcce14559ad1aafd4ab0e942779e9f58b1` (v4)
   - `actions/setup-node` `49933ea5288caeca8642d1e84afbd3f7d6820020` (v4.4.0)
+
+## QA end-to-end tests (added in B02)
+
+- `tests/e2e/` holds Playwright specs only (`.spec.ts`); unit tests stay `.test.ts` so `pnpm test` never picks up browser tests.
+- `playwright.config.ts` runs Chromium with two projects: `mobile-chromium` (Pixel 7 profile) and `desktop-chromium` (1280×720), both with `locale: 'ar'`.
+- `tests/e2e/home.spec.ts`: Arabic RTL shell smoke — `lang="ar"`, computed `dir: rtl`, one `h1`, landmarks and key strings — plus a horizontal-overflow assertion on `documentElement` and `body` for both viewports, and a full-page screenshot per project written to `test-results/screenshots/` (gitignored).
+- `tests/e2e/accessibility.spec.ts`: axe-core scan (`wcag2a/aa`, `wcag21a/aa`) asserting no violations of `critical` or `serious` impact on the home page; any such findings fail the run instead of being hidden.
+- Locally, Playwright starts `pnpm dev`; in QA CI it starts `pnpm start` against a fresh production build.
+- QA workflow (`.github/workflows/qa.yml`): same triggers as CI; permissions are `contents: read` only (artifact uploads rely on the runner's runtime token, not elevated `GITHUB_TOKEN` scopes), checkout runs with `persist-credentials: false`, and a hard check fails the run if the mobile/desktop screenshots or the HTML report are missing (`if-no-files-found: error` on both uploads). Chromium install, production build, Playwright run, artifact uploads (7-day retention). Actions pinned by commit SHA:
+  - `actions/checkout` `fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09` (v5.1.0)
+  - `pnpm/action-setup` `b906affcce14559ad1aafd4ab0e942779e9f58b1` (v4)
+  - `actions/setup-node` `49933ea5288caeca8642d1e84afbd3f7d6820020` (v4.4.0)
+  - `actions/upload-artifact` `ea165f8d65b6e75b540449e92b4886f43607fa02` (v4.6.2)
+- Screenshots and reports are produced in CI runs only as artifacts; nothing is published externally.
