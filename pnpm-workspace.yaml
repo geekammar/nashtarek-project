@@ -1,0 +1,6 @@
+allowBuilds:
+  '@firebase/util': true
+  esbuild: true
+  protobufjs: true
+minimumReleaseAgeExclude:
+  - '@fontsource/ibm-plex-sans-arabic@6.0.1'
