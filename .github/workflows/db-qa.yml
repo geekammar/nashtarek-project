@@ -62,4 +62,5 @@ jobs:
         run: node --test tests/db/migration-sql.test.ts
 
       - name: Migration apply and constraint QA
+        if: always()
         run: node --test --test-reporter=spec tests/db/migration.qa.test.ts
