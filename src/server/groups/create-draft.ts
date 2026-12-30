@@ -1,8 +1,8 @@
 import type {Pool} from 'pg';
 import type {VerifiedPrincipal} from '../auth/principal';
-import {findAccountLocked,validAccountPrincipal} from '../auth/accounts';
-import {withWriteTransaction} from '../db/transaction';
-import {decideNewAction,type PlatformPolicy,type GroupVisibility} from '../../modules/platform-control/verification-policy';
+import {findAccountLocked,validAccountPrincipal} from '../auth/accounts.ts';
+import {withWriteTransaction} from '../db/transaction.ts';
+import {decideNewAction,type PlatformPolicy,type GroupVisibility} from '../../modules/platform-control/verification-policy.ts';
 
 export type CreateDraftInput=Readonly<{
   productName:string;specifications:string;minimumUnits:number;capacityUnits:number;
