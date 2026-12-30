@@ -1,6 +1,6 @@
 import type {Pool,PoolClient} from 'pg';
 import type {VerifiedPrincipal} from './principal';
-import {withWriteTransaction} from '../db/transaction';
+import {withWriteTransaction} from '../db/transaction.ts';
 
 export type AccountResult =
   | {ok:true;userId:string;created:boolean}
