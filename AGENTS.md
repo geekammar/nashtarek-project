@@ -1,0 +1,4 @@
+# Agent instructions
+The project uses Next.js App Router, strict TypeScript, React and pnpm; target Node 24. Follow lead-assigned module ownership. Lead owns src/app, src/components, src/design, domain, database, identity/security and contracts. AGY may edit only explicitly assigned tooling or supporting modules. No direct changes to main, no force push, no merge without owner approval.
+Public repository: never commit secrets, real PII, private plans/reports, service credentials, keys, tokens, or environment files. Do not enable billing, deploy, or provision services without explicit owner authorization. No changes to other repositories.
+Heavy installs/build/full tests and browser/database tests belong in GitHub Actions, not VPS. No production credentials in CI. Keep CI minimal permissions, bounded timeouts/concurrency and artifacts. Report exact branch HEAD, CI run URLs, outcomes, changed files and blockers; never claim success without evidence.

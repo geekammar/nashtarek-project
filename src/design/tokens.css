@@ -1,0 +1,125 @@
+/* Exact color tokens from the approved DESIGN.md. */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --ns-background: #EFF6F5;
+  --ns-surface: #FFFFFF;
+  --ns-surface-elevated: #FFFFFF;
+  --ns-surface-subtle: #D9EFED;
+  --ns-surface-selected: #D9EFED;
+  --ns-text: #102B2B;
+  --ns-text-secondary: #476562;
+  --ns-text-link: #08656A;
+  --ns-primary: #08656A;
+  --ns-primary-hover: #07565B;
+  --ns-primary-pressed: #06494D;
+  --ns-on-primary: #FFFFFF;
+  --ns-accent: #D5EE92;
+  --ns-accent-surface: #D5EE92;
+  --ns-on-accent: #102B2B;
+  --ns-border: #718B89;
+  --ns-divider: #D1E2E0;
+  --ns-focus: #08656A;
+  --ns-track: #D9EFED;
+  --ns-progress: #08656A;
+  --ns-disabled-bg: #E2EDEC;
+  --ns-disabled-text: #476562;
+  --ns-danger-action: #A52937;
+  --ns-on-danger-action: #FFFFFF;
+  --ns-success: #17643C;
+  --ns-success-bg: #DDF3E4;
+  --ns-warning: #825004;
+  --ns-warning-bg: #FFF1CF;
+  --ns-error: #A52937;
+  --ns-error-bg: #FDE7E9;
+  --ns-info: #245696;
+  --ns-info-bg: #E4EEFD;
+  --ns-scrim: #102B2B99;
+  --ns-skeleton: #D1E2E0;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ns-background: #0F2022;
+  --ns-surface: #203335;
+  --ns-surface-elevated: #293C3E;
+  --ns-surface-subtle: #203335;
+  --ns-surface-selected: #293C3E;
+  --ns-text: #E2EFED;
+  --ns-text-secondary: #AEC4C2;
+  --ns-text-link: #79CFCB;
+  --ns-primary: #79CFCB;
+  --ns-primary-hover: #8BD9D5;
+  --ns-primary-pressed: #69BDB8;
+  --ns-on-primary: #102B2B;
+  --ns-accent: #D5EE92;
+  --ns-accent-surface: #303C28;
+  --ns-on-accent: #D5EE92;
+  --ns-border: #718C8B;
+  --ns-divider: #365759;
+  --ns-focus: #79CFCB;
+  --ns-track: #365759;
+  --ns-progress: #79CFCB;
+  --ns-disabled-bg: #293C3E;
+  --ns-disabled-text: #AEC4C2;
+  --ns-danger-action: #FF9FA9;
+  --ns-on-danger-action: #3A161D;
+  --ns-success: #85D6A2;
+  --ns-success-bg: #173526;
+  --ns-warning: #FFD181;
+  --ns-warning-bg: #433016;
+  --ns-error: #FF9FA9;
+  --ns-error-bg: #43212A;
+  --ns-info: #A0C8FF;
+  --ns-info-bg: #20344C;
+  --ns-scrim: #00000099;
+  --ns-skeleton: #365759;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --ns-background: #0F2022;
+    --ns-surface: #203335;
+    --ns-surface-elevated: #293C3E;
+    --ns-surface-subtle: #203335;
+    --ns-surface-selected: #293C3E;
+    --ns-text: #E2EFED;
+    --ns-text-secondary: #AEC4C2;
+    --ns-text-link: #79CFCB;
+    --ns-primary: #79CFCB;
+    --ns-primary-hover: #8BD9D5;
+    --ns-primary-pressed: #69BDB8;
+    --ns-on-primary: #102B2B;
+    --ns-accent: #D5EE92;
+    --ns-accent-surface: #303C28;
+    --ns-on-accent: #D5EE92;
+    --ns-border: #718C8B;
+    --ns-divider: #365759;
+    --ns-focus: #79CFCB;
+    --ns-track: #365759;
+    --ns-progress: #79CFCB;
+    --ns-disabled-bg: #293C3E;
+    --ns-disabled-text: #AEC4C2;
+    --ns-danger-action: #FF9FA9;
+    --ns-on-danger-action: #3A161D;
+    --ns-success: #85D6A2;
+    --ns-success-bg: #173526;
+    --ns-warning: #FFD181;
+    --ns-warning-bg: #433016;
+    --ns-error: #FF9FA9;
+    --ns-error-bg: #43212A;
+    --ns-info: #A0C8FF;
+    --ns-info-bg: #20344C;
+    --ns-scrim: #00000099;
+    --ns-skeleton: #365759;
+  }
+}
+:root {
+  --ns-font-arabic: "IBM Plex Sans Arabic", sans-serif;
+  --ns-font-latin: "Manrope", sans-serif;
+  --ns-font-brand: "Noto Kufi Arabic", sans-serif;
+  --ns-touch-target: 48px;
+  --ns-radius-input: 12px;
+  --ns-radius-card: 16px;
+  --ns-radius-dialog: 20px;
+  --ns-page-gutter: 16px;
+  --ns-motion-normal: 200ms;
+}
