@@ -53,8 +53,11 @@ jobs:
 
       - name: Require screenshots and HTML report
         run: |
-          test -f test-results/screenshots/home-mobile-chromium.png
-          test -f test-results/screenshots/home-desktop-chromium.png
+          for slug in home orders my-groups account preview-group; do
+            for project in mobile-chromium desktop-chromium; do
+              test -f "test-results/screenshots/${slug}-${project}.png"
+            done
+          done
           test -d test-results/playwright-report
 
       - name: Upload screenshots
