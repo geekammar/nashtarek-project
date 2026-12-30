@@ -74,3 +74,6 @@ h2{font-size:1.25rem;line-height:1.55;font-weight:600}
 .ns-stepper output span{font-weight:400;font-size:.875rem}
 .ns-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;border-block-start:1px solid var(--ns-divider);padding-block-start:.75rem}
 .ns-total strong:last-child{font-size:1.25rem;font-variant-numeric:tabular-nums}
+
+/* Desktop nav belongs before the content; mobile remains anchored to the bottom. */
+@media(min-width:760px){.ns-navigation{margin:1rem auto 0;inline-size:calc(100% - 2 * var(--ns-page-gutter))}.ns-main{padding-block-start:1.5rem}}
