@@ -17,6 +17,25 @@ async function assertArabicShell(page: Page) {
 
   await expect(page.getByText('معًا نشتري بقيمة أفضل.')).toBeVisible();
   await expect(page.getByText('المنصة قيد التطوير.')).toBeVisible();
+
+  const overflow = await page.evaluate(() => ({
+    document: {
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    },
+    body: {
+      scrollWidth: document.body.scrollWidth,
+      clientWidth: document.body.clientWidth,
+    },
+  }));
+  expect(
+    overflow.document.scrollWidth,
+    'document element must not overflow horizontally',
+  ).toBeLessThanOrEqual(overflow.document.clientWidth);
+  expect(
+    overflow.body.scrollWidth,
+    'body must not overflow horizontally',
+  ).toBeLessThanOrEqual(overflow.body.clientWidth);
 }
 
 test('home renders the Arabic RTL shell', async ({ page }, testInfo) => {

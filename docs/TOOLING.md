@@ -46,10 +46,10 @@ pnpm build       # next build
 
 - `tests/e2e/` holds Playwright specs only (`.spec.ts`); unit tests stay `.test.ts` so `pnpm test` never picks up browser tests.
 - `playwright.config.ts` runs Chromium with two projects: `mobile-chromium` (Pixel 7 profile) and `desktop-chromium` (1280×720), both with `locale: 'ar'`.
-- `tests/e2e/home.spec.ts`: Arabic RTL shell smoke — `lang="ar"`, computed `dir: rtl`, one `h1`, landmarks and key strings — plus a full-page screenshot per project written to `test-results/screenshots/` (gitignored).
+- `tests/e2e/home.spec.ts`: Arabic RTL shell smoke — `lang="ar"`, computed `dir: rtl`, one `h1`, landmarks and key strings — plus a horizontal-overflow assertion on `documentElement` and `body` for both viewports, and a full-page screenshot per project written to `test-results/screenshots/` (gitignored).
 - `tests/e2e/accessibility.spec.ts`: axe-core scan (`wcag2a/aa`, `wcag21a/aa`) asserting no violations of `critical` or `serious` impact on the home page; any such findings fail the run instead of being hidden.
 - Locally, Playwright starts `pnpm dev`; in QA CI it starts `pnpm start` against a fresh production build.
-- QA workflow (`.github/workflows/qa.yml`): same triggers and permission discipline as CI, Chromium install, production build, Playwright run, and artifact uploads (screenshots and HTML report, 7-day retention). Actions pinned by commit SHA:
+- QA workflow (`.github/workflows/qa.yml`): same triggers as CI; permissions are `contents: read` only (artifact uploads rely on the runner's runtime token, not elevated `GITHUB_TOKEN` scopes), checkout runs with `persist-credentials: false`, and a hard check fails the run if the mobile/desktop screenshots or the HTML report are missing (`if-no-files-found: error` on both uploads). Chromium install, production build, Playwright run, artifact uploads (7-day retention). Actions pinned by commit SHA:
   - `actions/checkout` `fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09` (v5.1.0)
   - `pnpm/action-setup` `b906affcce14559ad1aafd4ab0e942779e9f58b1` (v4)
   - `actions/setup-node` `49933ea5288caeca8642d1e84afbd3f7d6820020` (v4.4.0)
