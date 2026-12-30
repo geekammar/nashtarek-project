@@ -6,7 +6,8 @@ import {
 
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const money = (name: string) => bigint(name, { mode: 'number' });
-const safeMax = 9007199254740991;
+// Static, trusted numeric SQL literal: migration DDL must not contain bound parameters.
+const safeMax = sql.raw('9007199254740991');
 
 export const visibility = pgEnum('group_visibility', ['private', 'public']);
 export const groupStatus = pgEnum('group_status', [
