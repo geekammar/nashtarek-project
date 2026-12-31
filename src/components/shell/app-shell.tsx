@@ -13,7 +13,7 @@ export function AppShell({children}:{children:ReactNode}) {
       </Link>
       <ThemeSelect/>
     </div></header>
-    <main tabIndex={-1} id="main-content" className="ns-main">{children}</main>
     <Navigation/>
+    <main tabIndex={-1} id="main-content" className="ns-main">{children}</main>
   </>;
 }
