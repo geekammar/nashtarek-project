@@ -116,7 +116,15 @@ export async function setCutoffFromDbClock(pool: Pool, groupId: string, interval
 }
 
 export async function expireCutoff(pool: Pool, groupId: string): Promise<Date> {
-  return setCutoffFromDbClock(pool, groupId, '-1 hour');
+  const res = await pool.query<{ cutoff_at: Date }>(
+    `update group_terms set created_at = clock_timestamp() - interval '2 hours',
+       cutoff_at = clock_timestamp() - interval '1 hour'
+     where group_id = $1 and version = (select version from current_group_terms where group_id = $1)
+     returning cutoff_at`,
+    [groupId],
+  );
+  if (res.rowCount !== 1) throw new Error('cutoff fixture unavailable');
+  return res.rows[0].cutoff_at;
 }
 
 // Bounded observation of a publish/rotation transaction waiting on the group row lock,

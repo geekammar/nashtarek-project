@@ -177,7 +177,7 @@ test('a buyer commits through B09 with the returned token and a wrong token is d
   const stored = await pool.query('select quantity, total_piastres, status::text as status from commitments where id = $1', [ok.commitmentId]);
   assert.equal(stored.rowCount, 1);
   assert.equal(stored.rows[0].quantity, 2);
-  assert.equal(stored.rows[0].total_piastres, 2 * 250_000 + 500);
+  assert.equal(Number(stored.rows[0].total_piastres), 2 * 250_000 + 500);
   assert.equal(stored.rows[0].status, 'CONFIRMED');
   const stranger = await resolvedBuyer(pool, 'b10-wrong-token-buyer');
   const wrongToken = randomBytes(32).toString('base64url');
@@ -528,11 +528,14 @@ test('publish waiting on the group row lock past the strict database cutoff is C
     await external.query('begin');
     await external.query('select id from groups where id = $1 for update', [group.groupId]);
     const pending = publish(pool, owner.principal, group.groupId, group.termsVersion);
-    await waitForBlockedGroupLock(pool);
-    await dbClockPast(pool, cutoff);
+    try {
+      await waitForBlockedGroupLock(pool);
+      await dbClockPast(pool, cutoff);
+    } finally {
+      await external.query('rollback').catch(() => undefined);
+    }
     result = await pending;
   } finally {
-    await external.query('rollback').catch(() => undefined);
     external.release();
   }
   expectDenial(result, 'CUTOFF_REACHED', 'strict database cutoff while waiting on the group row lock');
