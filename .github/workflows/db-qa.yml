@@ -90,3 +90,18 @@ jobs:
           grep -qx '# fail 0' /tmp/db-qa-account-draft.tap
           grep -qx '# skipped 0' /tmp/db-qa-account-draft.tap
           grep -qx '# cancelled 0' /tmp/db-qa-account-draft.tap
+
+      - name: Direct commitment transaction QA
+        if: always()
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/db/direct-commitment.qa.test.ts | tee /tmp/db-qa-direct-commitment.tap
+
+      - name: Require full direct commitment QA pass with zero skipped tests
+        if: always()
+        run: |
+          grep -qx '# tests 11' /tmp/db-qa-direct-commitment.tap
+          grep -qx '# pass 11' /tmp/db-qa-direct-commitment.tap
+          grep -qx '# fail 0' /tmp/db-qa-direct-commitment.tap
+          grep -qx '# skipped 0' /tmp/db-qa-direct-commitment.tap
+          grep -qx '# cancelled 0' /tmp/db-qa-direct-commitment.tap
