@@ -1,0 +1,13 @@
+# B10 — owner-only group publication (internal)
+Status: draft service; no HTTP routes, public reader, real provider, UI wiring, deployment or activation.
+
+## Contract
+- Existing verified, enabled internal account required, and exact group owner. Non-owner gets GROUP_UNAVAILABLE. Policy organizer requirement checked inside transaction; policy missing denies.
+- Lock order matches B09: user -> platform policy -> group. All mutations must use same group row lock. Only DRAFT + exact current terms version may be submitted. Validate persisted terms and safe integer total for maximum capacity on each enabled receipt method. Database decision clock enforces strict cutoff.
+- Private: only when private intake is ON, DRAFT -> OPEN atomically with a random 256-bit base64url bearer token. Persist SHA-256 digest only. No supplier confirmation claimed or required at this stage; closure separately requires same-version evidence. Return plaintext once to owner, never log or persist it.
+- Public: organizer explicitly attests current availability; DRAFT -> PENDING_REVIEW and supplier_confirmation for exact terms version in same transaction. Can queue review while public intake OFF; no OPEN, link, approval, or commitment. Founder approval/moderation and public intake gate must be implemented separately, with trusted founder/MFA evidence; organizer statement is not supplier identity verification.
+- Private rotation: owner + organizer policy + private OPEN + before cutoff; revoke existing active link and insert fresh digest atomically. Can rotate while intake is paused to recover lost/compromised links. Concurrent rotations serialize; latest returned token alone remains valid. No server-side token recovery. Read access/revocation-only endpoint and post-cutoff viewing policy deferred.
+- No buyer contacts, commitments, terms mutation, review records, provider calls or payment. No token persistence/logging; response must eventually use no-store, avoid referrer leakage, redact logs. Link rotation does not remove existing commitments. Public route must not use private group id alone as proof.
+
+## Acceptance pending
+Independent ephemeral PostgreSQL QA must cover private OPEN + digest-only persistence, exact version/owner/account/policy/cutoff/amount gates and no writes on denial; public submission with availability + PENDING_REVIEW, public-intake-off behavior and no approval/link; duplicate submission and concurrent rotation, old token unusable via B09 and new token valid when intake ON; rollback when link or supplier insert fails; cutoff after waiting on group lock. No production DB, credentials or services. Existing CI does not establish these runtime properties.
