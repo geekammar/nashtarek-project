@@ -1,0 +1,1253 @@
+{
+  "id": "39ce1972-864f-4530-a7e0-c019289dffb0",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.commitment_contacts": {
+      "name": "commitment_contacts",
+      "schema": "",
+      "columns": {
+        "commitment_id": {
+          "name": "commitment_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "encrypted_payload": {
+          "name": "encrypted_payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_version": {
+          "name": "key_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "commitment_contacts_commitment_id_commitments_id_fk": {
+          "name": "commitment_contacts_commitment_id_commitments_id_fk",
+          "tableFrom": "commitment_contacts",
+          "tableTo": "commitments",
+          "columnsFrom": [
+            "commitment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "contact_ciphertext_required": {
+          "name": "contact_ciphertext_required",
+          "value": "\"commitment_contacts\".\"key_version\" > 0 and length(\"commitment_contacts\".\"encrypted_payload\") > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.commitments": {
+      "name": "commitments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "buyer_id": {
+          "name": "buyer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "policy_version": {
+          "name": "policy_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "receipt_method": {
+          "name": "receipt_method",
+          "type": "receipt_method",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_price_piastres": {
+          "name": "unit_price_piastres",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "receipt_fee_piastres": {
+          "name": "receipt_fee_piastres",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_piastres": {
+          "name": "total_piastres",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "commitment_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'CONFIRMED'"
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "commitment_one_active_per_buyer": {
+          "name": "commitment_one_active_per_buyer",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "buyer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"commitments\".\"status\" in ('CONFIRMED','RECONSENT_REQUIRED','LOCKED')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "commitment_group_version_status": {
+          "name": "commitment_group_version_status",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "terms_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "commitment_buyer_idx": {
+          "name": "commitment_buyer_idx",
+          "columns": [
+            {
+              "expression": "buyer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "commitments_buyer_id_users_id_fk": {
+          "name": "commitments_buyer_id_users_id_fk",
+          "tableFrom": "commitments",
+          "tableTo": "users",
+          "columnsFrom": [
+            "buyer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "commitments_group_id_terms_version_group_terms_group_id_version_fk": {
+          "name": "commitments_group_id_terms_version_group_terms_group_id_version_fk",
+          "tableFrom": "commitments",
+          "tableTo": "group_terms",
+          "columnsFrom": [
+            "group_id",
+            "terms_version"
+          ],
+          "columnsTo": [
+            "group_id",
+            "version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "commitment_quantity_policy": {
+          "name": "commitment_quantity_policy",
+          "value": "\"commitments\".\"quantity\" > 0 and \"commitments\".\"policy_version\" > 0"
+        },
+        "commitment_quote": {
+          "name": "commitment_quote",
+          "value": "\"commitments\".\"unit_price_piastres\" between 1 and 9007199254740991\n    and \"commitments\".\"receipt_fee_piastres\" between 0 and 9007199254740991\n    and \"commitments\".\"total_piastres\" between 1 and 9007199254740991\n    and \"commitments\".\"total_piastres\"::numeric = \"commitments\".\"unit_price_piastres\"::numeric * \"commitments\".\"quantity\" + \"commitments\".\"receipt_fee_piastres\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.current_group_terms": {
+      "name": "current_group_terms",
+      "schema": "",
+      "columns": {
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "current_group_terms_group_id_groups_id_fk": {
+          "name": "current_group_terms_group_id_groups_id_fk",
+          "tableFrom": "current_group_terms",
+          "tableTo": "groups",
+          "columnsFrom": [
+            "group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "current_group_terms_group_id_version_group_terms_group_id_version_fk": {
+          "name": "current_group_terms_group_id_version_group_terms_group_id_version_fk",
+          "tableFrom": "current_group_terms",
+          "tableTo": "group_terms",
+          "columnsFrom": [
+            "group_id",
+            "version"
+          ],
+          "columnsTo": [
+            "group_id",
+            "version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.group_terms": {
+      "name": "group_terms",
+      "schema": "",
+      "columns": {
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_name": {
+          "name": "product_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "specifications": {
+          "name": "specifications",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minimum_units": {
+          "name": "minimum_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity_units": {
+          "name": "capacity_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cutoff_at": {
+          "name": "cutoff_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_price_piastres": {
+          "name": "unit_price_piastres",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pickup_fee_piastres": {
+          "name": "pickup_fee_piastres",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivery_fee_piastres": {
+          "name": "delivery_fee_piastres",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "receipt_description": {
+          "name": "receipt_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "group_terms_group_id_groups_id_fk": {
+          "name": "group_terms_group_id_groups_id_fk",
+          "tableFrom": "group_terms",
+          "tableTo": "groups",
+          "columnsFrom": [
+            "group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "group_terms_group_id_version_pk": {
+          "name": "group_terms_group_id_version_pk",
+          "columns": [
+            "group_id",
+            "version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "terms_version_positive": {
+          "name": "terms_version_positive",
+          "value": "\"group_terms\".\"version\" > 0"
+        },
+        "terms_capacity": {
+          "name": "terms_capacity",
+          "value": "\"group_terms\".\"minimum_units\" > 0 and \"group_terms\".\"capacity_units\" >= \"group_terms\".\"minimum_units\""
+        },
+        "terms_product_nonempty": {
+          "name": "terms_product_nonempty",
+          "value": "length(trim(\"group_terms\".\"product_name\")) > 0 and length(trim(\"group_terms\".\"specifications\")) > 0"
+        },
+        "terms_unit_price_range": {
+          "name": "terms_unit_price_range",
+          "value": "\"group_terms\".\"unit_price_piastres\" between 1 and 9007199254740991"
+        },
+        "terms_receipt_options": {
+          "name": "terms_receipt_options",
+          "value": "(\"group_terms\".\"pickup_fee_piastres\" is not null or \"group_terms\".\"delivery_fee_piastres\" is not null)\n    and (\"group_terms\".\"pickup_fee_piastres\" is null or \"group_terms\".\"pickup_fee_piastres\" between 0 and 9007199254740991)\n    and (\"group_terms\".\"delivery_fee_piastres\" is null or \"group_terms\".\"delivery_fee_piastres\" between 0 and 9007199254740991)"
+        },
+        "terms_cutoff_after_creation": {
+          "name": "terms_cutoff_after_creation",
+          "value": "\"group_terms\".\"cutoff_at\" > \"group_terms\".\"created_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.groups": {
+      "name": "groups",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "group_visibility",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "group_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'DRAFT'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "groups_organizer_idx": {
+          "name": "groups_organizer_idx",
+          "columns": [
+            {
+              "expression": "organizer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "groups_discovery_idx": {
+          "name": "groups_discovery_idx",
+          "columns": [
+            {
+              "expression": "visibility",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "groups_organizer_id_users_id_fk": {
+          "name": "groups_organizer_id_users_id_fk",
+          "tableFrom": "groups",
+          "tableTo": "users",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.identities": {
+      "name": "identities",
+      "schema": "",
+      "columns": {
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "identity_user_idx": {
+          "name": "identity_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "identities_user_id_users_id_fk": {
+          "name": "identities_user_id_users_id_fk",
+          "tableFrom": "identities",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "identities_provider_subject_pk": {
+          "name": "identities_provider_subject_pk",
+          "columns": [
+            "provider",
+            "subject"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "identity_subject_nonempty": {
+          "name": "identity_subject_nonempty",
+          "value": "length(\"identities\".\"subject\") > 0 and length(\"identities\".\"provider\") > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.platform_policy": {
+      "name": "platform_policy",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "buyer_mode": {
+          "name": "buyer_mode",
+          "type": "buyer_verification_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'account'"
+        },
+        "organizer_mode": {
+          "name": "organizer_mode",
+          "type": "organizer_verification_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'account'"
+        },
+        "guest_pilot_enabled": {
+          "name": "guest_pilot_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "private_intake": {
+          "name": "private_intake",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "public_intake": {
+          "name": "public_intake",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "policy_singleton": {
+          "name": "policy_singleton",
+          "value": "\"platform_policy\".\"id\" = 1"
+        },
+        "policy_version_positive": {
+          "name": "policy_version_positive",
+          "value": "\"platform_policy\".\"version\" > 0"
+        },
+        "policy_guest_guard": {
+          "name": "policy_guest_guard",
+          "value": "\"platform_policy\".\"buyer_mode\" <> 'guest' or \"platform_policy\".\"guest_pilot_enabled\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.private_group_links": {
+      "name": "private_group_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_digest": {
+          "name": "token_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "private_link_one_active": {
+          "name": "private_link_one_active",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"private_group_links\".\"revoked_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "private_group_links_group_id_groups_id_fk": {
+          "name": "private_group_links_group_id_groups_id_fk",
+          "tableFrom": "private_group_links",
+          "tableTo": "groups",
+          "columnsFrom": [
+            "group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "private_group_links_token_digest_unique": {
+          "name": "private_group_links_token_digest_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_digest"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "private_link_digest_format": {
+          "name": "private_link_digest_format",
+          "value": "\"private_group_links\".\"token_digest\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.public_group_reviews": {
+      "name": "public_group_reviews",
+      "schema": "",
+      "columns": {
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reviewer_id": {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved": {
+          "name": "approved",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "public_group_reviews_reviewer_id_users_id_fk": {
+          "name": "public_group_reviews_reviewer_id_users_id_fk",
+          "tableFrom": "public_group_reviews",
+          "tableTo": "users",
+          "columnsFrom": [
+            "reviewer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "public_group_reviews_group_id_terms_version_group_terms_group_id_version_fk": {
+          "name": "public_group_reviews_group_id_terms_version_group_terms_group_id_version_fk",
+          "tableFrom": "public_group_reviews",
+          "tableTo": "group_terms",
+          "columnsFrom": [
+            "group_id",
+            "terms_version"
+          ],
+          "columnsTo": [
+            "group_id",
+            "version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "public_group_reviews_group_id_terms_version_pk": {
+          "name": "public_group_reviews_group_id_terms_version_pk",
+          "columns": [
+            "group_id",
+            "terms_version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.supplier_confirmations": {
+      "name": "supplier_confirmations",
+      "schema": "",
+      "columns": {
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organizer_id": {
+          "name": "organizer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "available": {
+          "name": "available",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "supplier_confirmations_organizer_id_users_id_fk": {
+          "name": "supplier_confirmations_organizer_id_users_id_fk",
+          "tableFrom": "supplier_confirmations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "organizer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "supplier_confirmations_group_id_terms_version_group_terms_group_id_version_fk": {
+          "name": "supplier_confirmations_group_id_terms_version_group_terms_group_id_version_fk",
+          "tableFrom": "supplier_confirmations",
+          "tableTo": "group_terms",
+          "columnsFrom": [
+            "group_id",
+            "terms_version"
+          ],
+          "columnsTo": [
+            "group_id",
+            "version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "supplier_confirmations_group_id_terms_version_pk": {
+          "name": "supplier_confirmations_group_id_terms_version_pk",
+          "columns": [
+            "group_id",
+            "terms_version"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.waitlist_entries": {
+      "name": "waitlist_entries",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms_version": {
+          "name": "terms_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "buyer_id": {
+          "name": "buyer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "desired_units": {
+          "name": "desired_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offered_units": {
+          "name": "offered_units",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offer_expires_at": {
+          "name": "offer_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "waitlist_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'WAITING'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "waitlist_one_active_per_buyer": {
+          "name": "waitlist_one_active_per_buyer",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "buyer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"waitlist_entries\".\"status\" in ('WAITING','OFFERED')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "waitlist_group_queue": {
+          "name": "waitlist_group_queue",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "terms_version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "waitlist_entries_buyer_id_users_id_fk": {
+          "name": "waitlist_entries_buyer_id_users_id_fk",
+          "tableFrom": "waitlist_entries",
+          "tableTo": "users",
+          "columnsFrom": [
+            "buyer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "waitlist_entries_group_id_terms_version_group_terms_group_id_version_fk": {
+          "name": "waitlist_entries_group_id_terms_version_group_terms_group_id_version_fk",
+          "tableFrom": "waitlist_entries",
+          "tableTo": "group_terms",
+          "columnsFrom": [
+            "group_id",
+            "terms_version"
+          ],
+          "columnsTo": [
+            "group_id",
+            "version"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "waitlist_units": {
+          "name": "waitlist_units",
+          "value": "\"waitlist_entries\".\"desired_units\" > 0 and\n    (\"waitlist_entries\".\"offered_units\" is null or \"waitlist_entries\".\"offered_units\" between 1 and \"waitlist_entries\".\"desired_units\")"
+        },
+        "waitlist_offer_pair": {
+          "name": "waitlist_offer_pair",
+          "value": "(\"waitlist_entries\".\"offered_units\" is null) = (\"waitlist_entries\".\"offer_expires_at\" is null)"
+        },
+        "waitlist_active_offer": {
+          "name": "waitlist_active_offer",
+          "value": "\"waitlist_entries\".\"status\" <> 'OFFERED' or \"waitlist_entries\".\"offered_units\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.buyer_verification_mode": {
+      "name": "buyer_verification_mode",
+      "schema": "public",
+      "values": [
+        "guest",
+        "account",
+        "phone"
+      ]
+    },
+    "public.commitment_status": {
+      "name": "commitment_status",
+      "schema": "public",
+      "values": [
+        "CONFIRMED",
+        "RECONSENT_REQUIRED",
+        "WITHDRAWN",
+        "LOCKED",
+        "COMPLETED",
+        "NO_SHOW",
+        "CANCELLED"
+      ]
+    },
+    "public.group_status": {
+      "name": "group_status",
+      "schema": "public",
+      "values": [
+        "DRAFT",
+        "PENDING_REVIEW",
+        "OPEN",
+        "READY",
+        "FULFILLING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED",
+        "SUSPENDED"
+      ]
+    },
+    "public.organizer_verification_mode": {
+      "name": "organizer_verification_mode",
+      "schema": "public",
+      "values": [
+        "account",
+        "phone"
+      ]
+    },
+    "public.receipt_method": {
+      "name": "receipt_method",
+      "schema": "public",
+      "values": [
+        "pickup",
+        "delivery"
+      ]
+    },
+    "public.group_visibility": {
+      "name": "group_visibility",
+      "schema": "public",
+      "values": [
+        "private",
+        "public"
+      ]
+    },
+    "public.waitlist_status": {
+      "name": "waitlist_status",
+      "schema": "public",
+      "values": [
+        "WAITING",
+        "OFFERED",
+        "ACCEPTED",
+        "EXPIRED",
+        "WITHDRAWN",
+        "CANCELLED"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
