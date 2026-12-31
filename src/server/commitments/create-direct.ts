@@ -86,9 +86,10 @@ export async function createDirectCommitment(pool:Pool,principal:VerifiedPrincip
       const ciphertext=sealContact(input.contact,input.receiptMethod,key,{commitmentId:id,groupId:g.id,buyerId:account.id,termsVersion:t.version});
       // Check the cutoff again at the actual INSERT, not merely when the transaction began.
       const inserted=await client.query(
-        `INSERT INTO commitments (id,group_id,terms_version,buyer_id,policy_version,quantity,receipt_method,unit_price_piastres,receipt_fee_piastres,total_piastres,status,confirmed_at,updated_at)
-         SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'CONFIRMED',clock_timestamp(),clock_timestamp()
-         WHERE clock_timestamp()<$11::timestamptz RETURNING id`,
+        `WITH decision_time AS MATERIALIZED (SELECT clock_timestamp() AS at)
+         INSERT INTO commitments (id,group_id,terms_version,buyer_id,policy_version,quantity,receipt_method,unit_price_piastres,receipt_fee_piastres,total_piastres,status,confirmed_at,updated_at)
+         SELECT $1::uuid,$2::uuid,$3::integer,$4::uuid,$5::integer,$6::integer,$7::receipt_method,$8::bigint,$9::bigint,$10::bigint,'CONFIRMED'::commitment_status,at,at
+         FROM decision_time WHERE at<$11::timestamptz RETURNING id`,
         [id,g.id,t.version,account.id,decision.policyVersion,quote.quote.quantity,quote.quote.receiptMethod,quote.quote.unitPricePiastres,quote.quote.receiptFeePiastres,quote.quote.totalPiastres,t.cutoff_at]
       );
       if(inserted.rowCount!==1)return {ok:false,reason:'CUTOFF_REACHED'};
