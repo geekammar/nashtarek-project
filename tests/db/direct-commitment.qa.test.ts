@@ -82,12 +82,12 @@ function decryptContact(sealed: string, key: Buffer, aad: string): string {
   return Buffer.concat([decipher.update(Buffer.from(parsed.data, 'base64url')), decipher.final()]).toString('utf8');
 }
 
-async function insertOldVersionCommitment(pool: pg.Pool, group: GroupFixture, buyerId: string, quantity: number): Promise<void> {
+async function insertOldVersionCommitment(pool: pg.Pool, group: GroupFixture, buyerId: string, termsVersion: number, quantity: number): Promise<void> {
   await pool.query(
     `insert into commitments (group_id, terms_version, buyer_id, policy_version, quantity, receipt_method,
        unit_price_piastres, receipt_fee_piastres, total_piastres, status, confirmed_at, updated_at)
      values ($1, $2, $3, 1, $4, 'pickup', $5, $6, $7, 'CONFIRMED', now(), now())`,
-    [group.groupId, group.termsVersion - 1, buyerId, quantity,
+    [group.groupId, termsVersion, buyerId, quantity,
       QA_TERMS.unitPricePiastres, QA_TERMS.pickupFeePiastres, quantity * QA_TERMS.unitPricePiastres + QA_TERMS.pickupFeePiastres],
   );
 }
@@ -153,6 +153,7 @@ test('invalid quantities, contacts, keys and mismatched totals are denied withou
 test('unknown, cross-group, revoked, unknown-canonical and noncanonical tokens are denied with no leakage', caseOptions, async (t) => {
   if (skipReason) return t.skip(skipReason);
   const group = await openPrivateGroup(servicePool!);
+  const other = await openPrivateGroup(servicePool!);
   const stranger = await resolvedBuyer(servicePool!, 'stranger');
   const unknownCanonical = randomBytes(32).toString('base64url');
   const noncanonical = `${group.token.slice(0, 42)}${group.token.endsWith('B') ? 'C' : 'B'}`;
@@ -161,7 +162,6 @@ test('unknown, cross-group, revoked, unknown-canonical and noncanonical tokens a
   expectDenial(noToken, 'GROUP_UNAVAILABLE', 'missing token');
   const malformed = await createDirectCommitment(servicePool!, stranger.principal, commitInput(group, stranger.userId, { privateLinkToken: 'short' }), testKey);
   expectDenial(malformed, 'GROUP_UNAVAILABLE', 'malformed token');
-  const other = await openPrivateGroup(servicePool!);
   const crossGroup = await createDirectCommitment(servicePool!, stranger.principal, commitInput(other, stranger.userId, { privateLinkToken: group.token }), testKey);
   expectDenial(crossGroup, 'GROUP_UNAVAILABLE', 'cross-group token');
   const unknown = await createDirectCommitment(servicePool!, stranger.principal, commitInput(group, stranger.userId, { privateLinkToken: unknownCanonical }), testKey);
@@ -468,7 +468,7 @@ test('waitlist holds gate capacity by expiry and current terms version only', ca
   const w5 = await openPrivateGroup(servicePool!, { capacityUnits: 10 });
   const w5Current = await bumpTermsVersion(servicePool!, w5);
   const w5OldBuyer = await resolvedBuyer(servicePool!, 'old-version-buyer');
-  await insertOldVersionCommitment(servicePool!, w5, w5OldBuyer.userId, 6);
+  await insertOldVersionCommitment(servicePool!, w5, w5OldBuyer.userId, w5.termsVersion, 6);
   await insertWaitlistEntry(servicePool!, w5, w5OldBuyer.userId, { status: 'OFFERED', desiredUnits: 6, offeredUnits: 4, offerExpiresAt: 'future' });
   const w5Buyer = await resolvedBuyer(servicePool!, 'current-version-victim');
   const oldVersionIgnored = await createDirectCommitment(servicePool!, w5Buyer.principal, commitInput(w5Current, w5Buyer.userId, { quantity: 9, expectedTotalPiastres: 9 * 250_000 + 500 }), testKey);
