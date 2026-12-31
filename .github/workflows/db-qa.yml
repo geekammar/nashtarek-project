@@ -75,3 +75,18 @@ jobs:
           grep -qx '# fail 0' /tmp/db-qa.tap
           grep -qx '# skipped 0' /tmp/db-qa.tap
           grep -qx '# cancelled 0' /tmp/db-qa.tap
+
+      - name: Account and draft persistence service QA
+        if: always()
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/db/account-draft.qa.test.ts | tee /tmp/db-qa-account-draft.tap
+
+      - name: Require full persistence service QA pass with zero skipped tests
+        if: always()
+        run: |
+          grep -qx '# tests 15' /tmp/db-qa-account-draft.tap
+          grep -qx '# pass 15' /tmp/db-qa-account-draft.tap
+          grep -qx '# fail 0' /tmp/db-qa-account-draft.tap
+          grep -qx '# skipped 0' /tmp/db-qa-account-draft.tap
+          grep -qx '# cancelled 0' /tmp/db-qa-account-draft.tap
