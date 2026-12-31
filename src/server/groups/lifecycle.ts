@@ -7,7 +7,7 @@ import {evaluateClosing,type GroupStatus} from '../../modules/groups/group-rules
 
 type Failure={ok:false;reason:'INVALID_INPUT'|'ACCOUNT_REQUIRED'|'ACCOUNT_DISABLED'|'GROUP_UNAVAILABLE'|'COMMITMENT_UNAVAILABLE'|'POLICY_UNAVAILABLE'|'PHONE_REQUIRED'|'STATUS_CONFLICT'|'TERMS_CHANGED'|'CUTOFF_REACHED'|'BEFORE_CUTOFF'|'DB_UNAVAILABLE'};
 type GroupRow={id:string;organizer_id:string;visibility:GroupVisibility;status:GroupStatus};
-type TermsRow={version:number;minimum_units:number;capacity_units:number;cutoff_at:Date};
+type TermsRow={version:number;minimum_units:number;capacity_units:number;cutoff_at:Date;cutoff_exact:string};
 type WithdrawalResult=Failure|{ok:true;commitmentId:string;status:'WITHDRAWN'};
 type SupplierResult=Failure|{ok:true;groupId:string;termsVersion:number;available:boolean};
 export type CloseGroupResult=Failure|{ok:true;groupId:string;status:'READY'|'FAILED';lockedUnits:number;failureReason?:'MINIMUM_NOT_REACHED'|'SUPPLIER_NOT_CONFIRMED'|'REVIEW_NOT_APPROVED'};
@@ -15,7 +15,7 @@ const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{
 const version=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0&&v<=2147483647;
 async function currentTerms(client:PoolClient,id:string):Promise<TermsRow|undefined>{
   const {rows}=await client.query<TermsRow>(
-    'SELECT t.version,t.minimum_units,t.capacity_units,t.cutoff_at FROM current_group_terms c JOIN group_terms t ON t.group_id=c.group_id AND t.version=c.version WHERE c.group_id=$1',[id]);
+    'SELECT t.version,t.minimum_units,t.capacity_units,t.cutoff_at,t.cutoff_at::text AS cutoff_exact FROM current_group_terms c JOIN group_terms t ON t.group_id=c.group_id AND t.version=c.version WHERE c.group_id=$1',[id]);
   return rows[0];
 }
 
@@ -45,7 +45,7 @@ export async function withdrawCommitment(pool:Pool,principal:VerifiedPrincipal,i
         `WITH decision_time AS MATERIALIZED (SELECT clock_timestamp() AS chosen_at)
          UPDATE commitments c SET status='WITHDRAWN',updated_at=decision_time.chosen_at FROM decision_time
          WHERE c.id=$1 AND c.group_id=$2 AND c.buyer_id=$3 AND c.status IN ('CONFIRMED','RECONSENT_REQUIRED')
-         AND decision_time.chosen_at<$4::timestamptz RETURNING c.id`,[input.commitmentId,g.id,account.id,terms.cutoff_at]);
+         AND decision_time.chosen_at<$4::timestamptz RETURNING c.id`,[input.commitmentId,g.id,account.id,terms.cutoff_exact]);
       if(changed.rowCount!==1)return {ok:false,reason:'CUTOFF_REACHED'};
       return {ok:true,commitmentId:input.commitmentId,status:'WITHDRAWN'};
     });
@@ -78,7 +78,7 @@ export async function attestSupplierAvailability(pool:Pool,principal:VerifiedPri
          INSERT INTO supplier_confirmations (group_id,terms_version,organizer_id,available,confirmed_at)
          SELECT $1::uuid,$2::integer,$3::uuid,$4::boolean,chosen_at FROM decision_time WHERE chosen_at<$5::timestamptz
          ON CONFLICT (group_id,terms_version) DO UPDATE SET organizer_id=excluded.organizer_id,available=excluded.available,confirmed_at=excluded.confirmed_at
-         RETURNING group_id`,[g.id,terms.version,account.id,input.available,terms.cutoff_at]);
+         RETURNING group_id`,[g.id,terms.version,account.id,input.available,terms.cutoff_exact]);
       if(changed.rowCount!==1)return {ok:false,reason:'CUTOFF_REACHED'};
       return {ok:true,groupId:g.id,termsVersion:terms.version,available:input.available};
     });
@@ -99,12 +99,12 @@ export async function closeGroupAtCutoff(pool:Pool,groupId:string):Promise<Close
       if(!t)return {ok:false,reason:'GROUP_UNAVAILABLE'};
       // Compare exact PostgreSQL timestamps, before JS Date millisecond conversion.
       const clock=await client.query<{now_at:Date;due:boolean}>(
-        'WITH d AS MATERIALIZED (SELECT clock_timestamp() AS at) SELECT at AS now_at,at >= $1::timestamptz AS due FROM d',[t.cutoff_at]);
+        'WITH d AS MATERIALIZED (SELECT clock_timestamp() AS at) SELECT at AS now_at,at >= $1::timestamptz AS due FROM d',[t.cutoff_exact]);
       if(!clock.rows[0].due)return {ok:false,reason:'BEFORE_CUTOFF'};
       const counts=await client.query<{committed:string}>(
         "SELECT coalesce(sum(quantity),0) AS committed FROM commitments WHERE group_id=$1 AND terms_version=$2 AND status='CONFIRMED'",[g.id,t.version]);
       const supplier=await client.query<{available:boolean;confirmed_at:Date;terms_version:number}>(
-        'SELECT available,confirmed_at,terms_version FROM supplier_confirmations WHERE group_id=$1 AND terms_version=$2 AND organizer_id=$3 AND confirmed_at<=$4::timestamptz AND confirmed_at<=clock_timestamp()',[g.id,t.version,g.organizer_id,t.cutoff_at]);
+        'SELECT available,confirmed_at,terms_version FROM supplier_confirmations WHERE group_id=$1 AND terms_version=$2 AND organizer_id=$3 AND confirmed_at<=$4::timestamptz AND confirmed_at<=clock_timestamp()',[g.id,t.version,g.organizer_id,t.cutoff_exact]);
       const s=supplier.rows[0];
       // Waitlist offers are never purchases and all outstanding offers end at cutoff.
       const decision=evaluateClosing({status:g.status,terms:{version:t.version,minimumUnits:t.minimum_units,capacityUnits:t.capacity_units,cutoffAtMs:t.cutoff_at.getTime()},counts:{committedUnits:Number(counts.rows[0].committed),heldUnits:0}},clock.rows[0].now_at.getTime(),s?{termsVersion:s.terms_version,available:s.available,confirmedAtMs:s.confirmed_at.getTime()}:null);
