@@ -77,3 +77,13 @@ h2{font-size:1.25rem;line-height:1.55;font-weight:600}
 
 /* Desktop nav belongs before the content; mobile remains anchored to the bottom. */
 @media(min-width:760px){.ns-navigation{margin:1rem auto 0;inline-size:calc(100% - 2 * var(--ns-page-gutter))}.ns-main{padding-block-start:1.5rem}}
+
+/* Organizer preview form controls; no persistent form or submission. */
+.ns-field{display:grid;gap:.375rem;min-inline-size:0}
+.ns-field>span{font-weight:500}
+.ns-field>small{color:var(--ns-text-secondary);font-size:.875rem}
+.ns-field input,.ns-field textarea{font:inherit;color:var(--ns-text);background:var(--ns-surface);border:1px solid var(--ns-border);border-radius:var(--ns-radius-input);padding:.625rem .75rem;min-inline-size:0;inline-size:100%;min-block-size:var(--ns-touch-target)}
+.ns-field input::placeholder,.ns-field textarea::placeholder{color:var(--ns-text-secondary)}
+.ns-field textarea{resize:vertical}
+.ns-form-error{background:var(--ns-error-bg);color:var(--ns-error);padding:.75rem 1rem;border-radius:var(--ns-radius-input)}
+.ns-card p,.ns-card h2{overflow-wrap:anywhere}
