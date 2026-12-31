@@ -9,7 +9,7 @@ import type { VerifiedPrincipal } from '../../src/server/auth/principal.ts';
 import type { DirectCommitmentInput, DirectCommitmentResult } from '../../src/server/commitments/create-direct.ts';
 import { anonymousPrincipal, uniqueSubject } from './account-draft-qa-support.ts';
 import {
-  b09EndpointProblem, QA_TERMS, buyerPrincipal, openPrivateGroup, openPublicGroup, bumpTermsVersion, insertWaitlistEntry,
+  b09EndpointProblem, capturePolicy, QA_TERMS, buyerPrincipal, openPrivateGroup, openPublicGroup, bumpTermsVersion, insertWaitlistEntry,
   commitInput, ensureBaselinePolicy, restorePolicy, updatePolicy, resolvedBuyer, snapshotCounts,
   contactInsertionFails, removeContactFailureTrigger,
   type GroupFixture, type PolicySnapshot, type PublicGroupOptions, type TableCounts,
@@ -24,6 +24,7 @@ const buyerAddress = 'qa synthetic address, building 7' as const;
 let servicePool: pg.Pool | undefined;
 let skipReason = '';
 let originalPolicy: PolicySnapshot | undefined;
+let preExistingPolicy: PolicySnapshot | null | undefined;
 
 before(async () => {
   skipReason = b09EndpointProblem(process.env.DB_QA_DATABASE_URL);
@@ -42,10 +43,15 @@ before(async () => {
     connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000,
     statement_timeout: 15_000, query_timeout: 15_000,
   });
+  preExistingPolicy = await capturePolicy(servicePool);
   originalPolicy = await ensureBaselinePolicy(servicePool);
 });
 
 after(async () => {
+  if (servicePool && preExistingPolicy !== undefined) {
+    if (preExistingPolicy === null) await servicePool.query('delete from platform_policy where id = 1');
+    else await restorePolicy(servicePool, preExistingPolicy);
+  }
   await servicePool?.end();
 });
 

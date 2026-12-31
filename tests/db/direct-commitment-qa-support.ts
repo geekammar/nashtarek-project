@@ -274,12 +274,15 @@ export async function capturePolicy(pool: Pool): Promise<PolicySnapshot | null> 
   return res.rows[0] ?? null;
 }
 
-// Bootstraps the singleton policy if the disposable QA database has none and
-// returns the resulting row as the restore snapshot for the whole run.
+// Establishes the suite's known-open singleton policy (earlier QA suites in the same
+// job close intake) and returns the resulting row as the restore snapshot for the
+// whole run. Restores themselves always write back a captured row snapshot.
 export async function ensureBaselinePolicy(pool: Pool): Promise<PolicySnapshot> {
   await pool.query(
     `insert into platform_policy (id, version, buyer_mode, organizer_mode, guest_pilot_enabled, private_intake, public_intake)
-     values (1, 1, 'account', 'account', false, true, true) on conflict (id) do nothing`,
+     values (1, 1, 'account', 'account', false, true, true)
+     on conflict (id) do update set version = 1, buyer_mode = 'account', organizer_mode = 'account',
+       guest_pilot_enabled = false, private_intake = true, public_intake = true, updated_at = now()`,
   );
   const snapshot = await capturePolicy(pool);
   if (!snapshot) throw new Error('platform policy row unavailable');
