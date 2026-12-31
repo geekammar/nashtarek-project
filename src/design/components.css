@@ -59,3 +59,21 @@ h2{font-size:1.25rem;line-height:1.55;font-weight:600}
 @media(min-width:760px){.ns-main{padding-block:2rem;min-block-size:0}.ns-navigation{position:static;margin:0 auto;max-inline-size:720px;border:1px solid var(--ns-divider);border-radius:var(--ns-radius-card);padding:.5rem}.ns-nav-link{flex-direction:row;gap:.5rem;font-size:.9375rem}.ns-card{padding:1.5rem}.ns-empty .ns-button{max-inline-size:24rem}.ns-page-heading h1{font-size:1.75rem}}
 @media(max-width:359px){.ns-theme>span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}.ns-header-inner{gap:.5rem}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Checkout and policy form primitives */
+.ns-fieldset{border:0;min-inline-size:0;margin:0;padding:0;display:grid;gap:.75rem}
+.ns-fieldset>legend{font-size:1.125rem;font-weight:600;margin-block-end:.75rem;padding:0}
+.ns-choice{display:flex;align-items:flex-start;gap:.75rem;min-block-size:48px;border:1px solid var(--ns-border);border-radius:var(--ns-radius-input);padding:.875rem;cursor:pointer;overflow-wrap:anywhere}
+.ns-choice:has(input:checked){background:var(--ns-surface-selected);border-color:var(--ns-primary)}
+.ns-choice input{accent-color:var(--ns-primary);inline-size:20px;block-size:20px;flex-shrink:0;margin:.2rem 0 0}
+.ns-choice span{display:grid;gap:.125rem;min-inline-size:0}
+.ns-choice small{color:var(--ns-text-secondary);font-size:.875rem}
+.ns-stepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:.75rem}
+.ns-stepper .ns-button{padding:0;min-inline-size:48px;font-size:1.5rem}
+.ns-stepper output{text-align:center;font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums}
+.ns-stepper output span{font-weight:400;font-size:.875rem}
+.ns-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;border-block-start:1px solid var(--ns-divider);padding-block-start:.75rem}
+.ns-total strong:last-child{font-size:1.25rem;font-variant-numeric:tabular-nums}
+
+/* Desktop nav belongs before the content; mobile remains anchored to the bottom. */
+@media(min-width:760px){.ns-navigation{margin:1rem auto 0;inline-size:calc(100% - 2 * var(--ns-page-gutter))}.ns-main{padding-block-start:1.5rem}}
