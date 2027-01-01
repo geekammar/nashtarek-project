@@ -47,6 +47,14 @@ export function assertNoLeak(payload: unknown, secrets: readonly string[], label
   }
 }
 
+export function countDiff<K extends string>(before: Record<K, number>, after: Record<K, number>): Record<K, number> {
+  const diff = {} as Record<K, number>;
+  for (const table of Object.keys(before) as K[]) {
+    diff[table] = after[table] - before[table];
+  }
+  return diff;
+}
+
 export async function insertCommitmentFixture(
   pool: Pool,
   group: { groupId: string; termsVersion: number; unitPricePiastres: number },

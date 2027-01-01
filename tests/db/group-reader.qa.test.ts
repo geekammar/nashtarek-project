@@ -35,6 +35,7 @@ import {
   draftGroup,
   expireCutoff,
   groupStatus,
+  linkRowCount,
   setGroupStatus,
 } from './group-publication-qa-support.ts';
 import {
@@ -43,6 +44,7 @@ import {
   addLinkToPublicGroup,
   assertNoLeak,
   assertReaderDto,
+  countDiff,
   insertCommitmentFixture,
   maximumPricePrivateGroup,
 } from './group-reader-qa-support.ts';
@@ -65,7 +67,7 @@ let preExistingPolicy: PolicySnapshot | null | undefined;
 
 function expectOk<T extends { ok: boolean }>(result: T, label: string): Extract<T, { ok: true }> {
   if (!result.ok) assert.fail(`${label}: expected success, got ${JSON.stringify(result)}`);
-  return result;
+  return result as Extract<T, { ok: true }>;
 }
 
 function expectDenial(result: { ok: boolean }, reason: string, label: string): void {
@@ -225,10 +227,10 @@ test('full private flow: publish, anonymous read DTO, actual B09 purchase, rerea
   assert.equal(rereadGroup.cutoffAt, firstGroup.cutoffAt);
   assert.equal(rereadGroup.productName, firstGroup.productName);
   assert.equal(rereadGroup.unitPricePiastres, firstGroup.unitPricePiastres);
-  assertNoLeak(rereadGroup, [token, commit.commitmentId]);
+  assertNoLeak(rereadGroup, [token, commit.commitmentId], 'reread after purchase');
 
   const countsAfter = await snapshotCounts(pool);
-  const diff = Object.fromEntries(Object.keys(countsAfter).map((table) => [table, countsAfter[table] - countsBeforeReads[table]]));
+  const diff = countDiff(countsBeforeReads, countsAfter);
   assert.deepEqual(diff, {
     users: 1,
     identities: 1,
@@ -265,6 +267,10 @@ test('anonymous reads never write and never leak token material', caseOptions, a
   assert.deepEqual(await snapshotCounts(pool), before, 'anonymous reads must not write');
   assertNoLeak([valid, unknownToken, nonCanonical, publicOnPrivate, unknownPublic], [fixture.token, fixture.tokenDigest], 'read results');
 });
+
+function readPrivate(pool: pg.Pool, token: string): Promise<ReadResult> {
+  return readVisibleGroup(pool, { kind: 'private', token });
+}
 
 function readPublicCall(pool: pg.Pool, groupId: string): Promise<ReadResult> {
   return readVisibleGroup(pool, { kind: 'public', groupId });
@@ -720,7 +726,7 @@ test('B10 addendum: owner rotation works with paused intake; only latest token w
   assert.equal(fresh.availableUnits, 7);
 
   const after = await snapshotCounts(pool);
-  const diff = Object.fromEntries(Object.keys(after).map((table) => [table, after[table] - before[table]]));
+  const diff = countDiff(before, after);
   assert.deepEqual(diff, {
     users: 0,
     identities: 0,
