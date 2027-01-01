@@ -120,3 +120,18 @@ jobs:
           grep -qx '# fail 0' /tmp/db-qa-group-publication.tap
           grep -qx '# skipped 0' /tmp/db-qa-group-publication.tap
           grep -qx '# cancelled 0' /tmp/db-qa-group-publication.tap
+
+      - name: Visible group reader QA
+        if: always()
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/db/group-reader.qa.test.ts | tee /tmp/db-qa-group-reader.tap
+
+      - name: Require full reader QA pass with zero skipped tests
+        if: always()
+        run: |
+          grep -qx '# tests 15' /tmp/db-qa-group-reader.tap
+          grep -qx '# pass 15' /tmp/db-qa-group-reader.tap
+          grep -qx '# fail 0' /tmp/db-qa-group-reader.tap
+          grep -qx '# skipped 0' /tmp/db-qa-group-reader.tap
+          grep -qx '# cancelled 0' /tmp/db-qa-group-reader.tap
