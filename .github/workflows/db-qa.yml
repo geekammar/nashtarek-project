@@ -90,3 +90,33 @@ jobs:
           grep -qx '# fail 0' /tmp/db-qa-account-draft.tap
           grep -qx '# skipped 0' /tmp/db-qa-account-draft.tap
           grep -qx '# cancelled 0' /tmp/db-qa-account-draft.tap
+
+      - name: Direct commitment transaction QA
+        if: always()
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/db/direct-commitment.qa.test.ts | tee /tmp/db-qa-direct-commitment.tap
+
+      - name: Require full direct commitment QA pass with zero skipped tests
+        if: always()
+        run: |
+          grep -qx '# tests 22' /tmp/db-qa-direct-commitment.tap
+          grep -qx '# pass 22' /tmp/db-qa-direct-commitment.tap
+          grep -qx '# fail 0' /tmp/db-qa-direct-commitment.tap
+          grep -qx '# skipped 0' /tmp/db-qa-direct-commitment.tap
+          grep -qx '# cancelled 0' /tmp/db-qa-direct-commitment.tap
+
+      - name: Group publication and private link rotation QA
+        if: always()
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/db/group-publication.qa.test.ts | tee /tmp/db-qa-group-publication.tap
+
+      - name: Require full group publication QA pass with zero skipped tests
+        if: always()
+        run: |
+          grep -qx '# tests 14' /tmp/db-qa-group-publication.tap
+          grep -qx '# pass 14' /tmp/db-qa-group-publication.tap
+          grep -qx '# fail 0' /tmp/db-qa-group-publication.tap
+          grep -qx '# skipped 0' /tmp/db-qa-group-publication.tap
+          grep -qx '# cancelled 0' /tmp/db-qa-group-publication.tap
