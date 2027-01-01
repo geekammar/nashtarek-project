@@ -619,12 +619,12 @@ test('B10 addendum: rotation identity and ownership denials leave links, group a
   await commitOk(pool, buyer.principal, { ...draft, token }, 1);
 
   const publicDraft = await draftGroup(pool, owner.principal, { visibility: 'public' });
+  const other = await resolvedBuyer(pool, 'b11-rot-other');
   const before = await snapshotCounts(pool);
   const beforeState = await activeLinkState(pool, draft.groupId);
   assert.ok(beforeState.digest);
   assert.equal(beforeState.revokedAt, null);
 
-  const other = await resolvedBuyer(pool, 'b11-rot-other');
   expectDenial(await rotatePrivateGroupLink(pool, other.principal, draft.groupId), 'GROUP_UNAVAILABLE', 'non-owner rotation');
   expectDenial(await rotatePrivateGroupLink(pool, owner.principal, randomUUID()), 'GROUP_UNAVAILABLE', 'nonexistent group rotation');
   expectDenial(await rotatePrivateGroupLink(pool, owner.principal, publicDraft.groupId), 'GROUP_UNAVAILABLE', 'public group rotation');
