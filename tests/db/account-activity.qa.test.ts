@@ -649,8 +649,8 @@ test('B13: cross-account and forged cursors never bypass ownership; malformed in
   assert.equal(denialReason(await listMyOrganizedGroups(refusing, buyerA.principal, {
     limit: 50, cursor: { createdAt: 'nope', id: a1 },
   })), 'INVALID_INPUT', 'obviously invalid cursor must be rejected before the pool is queried');
-  assert.equal(denialReason(await listMyCommitments(refusing, buyerPrincipal('b13-ghost-stub'), {})), 'ACCOUNT_REQUIRED',
-    'unresolved principal must be rejected before the pool is queried');
+  assert.equal(denialReason(await listMyCommitments(refusing, buyerPrincipal('b13-ghost-stub'), {})), 'DB_UNAVAILABLE',
+    'a well-formed unresolved principal is a database determination, so the pool is consulted and the failure stays generic');
   assert.deepEqual(await snapshotCounts(pool()), before, 'denied and malformed reads must not write');
 });
 
