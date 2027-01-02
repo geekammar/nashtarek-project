@@ -150,3 +150,18 @@ jobs:
           grep -qx '# fail 0' /tmp/db-qa-group-lifecycle.tap
           grep -qx '# skipped 0' /tmp/db-qa-group-lifecycle.tap
           grep -qx '# cancelled 0' /tmp/db-qa-group-lifecycle.tap
+
+      - name: Account activity reads QA
+        if: always()
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/db/account-activity.qa.test.ts | tee /tmp/db-qa-account-activity.tap
+
+      - name: Require full account activity QA pass with zero skipped tests
+        if: always()
+        run: |
+          grep -qx '# tests 17' /tmp/db-qa-account-activity.tap
+          grep -qx '# pass 17' /tmp/db-qa-account-activity.tap
+          grep -qx '# fail 0' /tmp/db-qa-account-activity.tap
+          grep -qx '# skipped 0' /tmp/db-qa-account-activity.tap
+          grep -qx '# cancelled 0' /tmp/db-qa-account-activity.tap
