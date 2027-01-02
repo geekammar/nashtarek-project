@@ -381,6 +381,9 @@ test('B13: committed terms stay pinned after a synthetic terms bump while the or
   const bumped = await bumpTermsVersion(pool(), group);
   await setCommittedProductName(pool(), group.groupId, 2, 'qa b13 current product');
   const second = await commitOk(buyerTwo.principal, bumped, 3);
+  expectOk(await attestSupplierAvailability(pool(), owner.principal, {
+    groupId: group.groupId, termsVersion: bumped.termsVersion, available: true,
+  }), 'attest on current terms');
 
   const afterBuyer = expectPageOk(await commitments(buyer.principal, { limit: 50 }), 'buyer after bump');
   const pinned = afterBuyer.items.find((item) => item.commitmentId === first.commitmentId);
@@ -615,8 +618,8 @@ test('B13: cross-account and forged cursors never bypass ownership; malformed in
   const forgedPast = expectPageOk(await commitments(buyerA.principal, {
     limit: 50, cursor: { createdAt: '2027-03-04T05:06:06.000000Z', id: randomUUID() },
   }), 'forged past cursor');
-  assert.deepEqual(forgedPast.items.map((item) => item.commitmentId).sort(), [a1, a2].sort(),
-    'a forged valid cursor returns only the caller rows');
+  assert.deepEqual(forgedPast.items.map((item) => item.commitmentId), [a2, a1],
+    'a forged valid cursor returns only the caller rows in the stable order');
 
   const before = await snapshotCounts(pool());
   const malformedCursors: ReadonlyArray<[string, AccountPageCursor]> = [
@@ -715,10 +718,11 @@ test('B13: aggregates count only current-version CONFIRMED and LOCKED rows while
   const owner = await resolvedBuyer(pool(), 'b13-agg-org');
   const buyerOne = await resolvedBuyer(pool(), 'b13-agg-one');
   const buyerTwo = await resolvedBuyer(pool(), 'b13-agg-two');
+  const buyerThree = await resolvedBuyer(pool(), 'b13-agg-three');
   const group = await fixtureGroup(pool(), owner.userId, { capacityUnits: 20 });
   const bumped = await bumpTermsVersion(pool(), group);
 
-  const oldVersion = await insertCommitmentFixture(pool(), group, buyerOne.userId, { quantity: 2, termsVersion: 1 });
+  const oldVersion = await insertCommitmentFixture(pool(), group, buyerThree.userId, { quantity: 2, termsVersion: 1 });
   await insertCommitmentFixture(pool(), bumped, buyerTwo.userId, { quantity: 3, status: 'CONFIRMED' });
   await insertCommitmentFixture(pool(), bumped, buyerOne.userId, { quantity: 4, status: 'WITHDRAWN' });
   await insertCommitmentFixture(pool(), bumped, buyerOne.userId, { quantity: 5, status: 'LOCKED' });
@@ -731,15 +735,14 @@ test('B13: aggregates count only current-version CONFIRMED and LOCKED rows while
   assert.equal(owned.committedUnits, 3, 'only current-version confirmed units count');
   assert.equal(owned.lockedUnits, 5, 'only current-version locked units count');
 
-  const buyerPage = expectPageOk(await commitments(buyerOne.principal, { limit: 50 }), 'buyer one page');
+  const buyerPage = expectPageOk(await commitments(buyerThree.principal, { limit: 50 }), 'buyer three page');
   const oldRow = buyerPage.items.find((item) => item.commitmentId === oldVersion);
   if (!oldRow) assert.fail('old-version row must stay readable');
   assert.equal(oldRow.termsVersion, 1, 'old-version row content is unchanged, not just counted out');
   assert.equal(oldRow.quantity, 2);
   assert.equal(oldRow.status, 'CONFIRMED');
-  const statuses = buyerPage.items.map((item) => item.status).sort();
-  assert.deepEqual(statuses, ['CANCELLED', 'CONFIRMED', 'LOCKED', 'WITHDRAWN'], 'all buyer one rows readable');
-  await assertNoLeak([page, buyerPage], [buyerTwo.userId, group.token], 'aggregate pages');
+  assert.deepEqual(buyerPage.items.map((item) => item.status), ['CONFIRMED'], 'the old-version buyer sees exactly their one row');
+  await assertNoLeak([page, buyerPage], [buyerTwo.userId, buyerOne.userId, group.token], 'aggregate pages');
 });
 
 test('B13 B12 addendum: an organizer attestation held on the group row lock is re-evaluated after the cutoff', concurrencyOptions, async (t) => {

@@ -62,7 +62,7 @@ export async function fixtureGroup(pool: Pool, organizerId: string, options: Fix
   const capacityUnits = options.capacityUnits ?? 10;
   const unitPricePiastres = options.unitPricePiastres ?? 250_000;
   const pickupFeePiastres = options.pickupFeePiastres ?? 500;
-  const deliveryFeePiastres = options.deliveryFeePiastres ?? 1_500;
+  const deliveryFeePiastres = options.deliveryFeePiastres === undefined ? 1_500 : options.deliveryFeePiastres;
   const token = randomBytes(32).toString('base64url');
   const tokenDigest = createHash('sha256').update(token).digest('hex');
   const created = await pool.query<{ id: string }>(
@@ -176,7 +176,7 @@ export function assertSortedPage<T extends object>(
   const idOf = (item: T): string => String((item as unknown as Record<string, unknown>)[idKey]);
   for (let index = 1; index < items.length; index += 1) {
     const stampOrder = stampOf(items[index - 1]).localeCompare(stampOf(items[index]));
-    if (stampOrder > 0) assert.fail(`${label}: page order must descend by ${stampKey}`);
+    if (stampOrder < 0) assert.fail(`${label}: page order must descend by ${stampKey}`);
     if (stampOrder === 0 && idOf(items[index - 1]) <= idOf(items[index])) {
       assert.fail(`${label}: ties must descend by ${idKey}`);
     }
