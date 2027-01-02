@@ -82,7 +82,7 @@ export async function fixtureGroup(pool: Pool, organizerId: string, options: Fix
      )
      SELECT group_id AS id FROM pointer`,
     [organizerId, visibility, productName, minimumUnits, capacityUnits, unitPricePiastres,
-      pickupFeePiastres, deliveryFeePiastres, visibility === 'private' ? tokenDigest : null, visibility],
+      pickupFeePiastres, deliveryFeePiastres, visibility === 'private' ? tokenDigest : null],
   );
   if (created.rowCount !== 1) throw new Error('fixture group unavailable');
   return {
