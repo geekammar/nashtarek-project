@@ -11,7 +11,7 @@ type FounderConfig = Readonly<{projectId:string|undefined;founderUid:string|unde
 type Verify = (token:string)=>Promise<unknown>;
 type Clock = ()=>number;
 const secondsNow=()=>Math.floor(Date.now()/1000);
-const minted = new WeakMap<object,{authTime:number;expiresAt:number}>();
+const minted = new WeakMap<object,{authTime:number;issuedAt:number;expiresAt:number}>();
 const record=(value:unknown):value is Record<string,unknown> =>
   typeof value==='object'&&value!==null&&!Array.isArray(value);
 const epoch=(value:unknown):value is number =>
@@ -22,7 +22,7 @@ const epoch=(value:unknown):value is number =>
 export function isFreshFounderPrincipal(principal:unknown, nowSeconds=secondsNow()):principal is FounderPrincipal {
   if(!record(principal)||!epoch(nowSeconds))return false;
   const evidence=minted.get(principal);
-  return !!evidence&&nowSeconds>=evidence.authTime&&nowSeconds-evidence.authTime<=FOUNDER_FRESHNESS_SECONDS&&nowSeconds<evidence.expiresAt;
+  return !!evidence&&nowSeconds>=evidence.issuedAt&&nowSeconds-evidence.authTime<=FOUNDER_FRESHNESS_SECONDS&&nowSeconds<evidence.expiresAt;
 }
 
 export async function authenticateFounderToken(
@@ -31,8 +31,8 @@ export async function authenticateFounderToken(
   const token=extractBearer(header);
   if(!token)return {ok:false,reason:header?'AUTH_REJECTED':'AUTH_REQUIRED'};
   const {projectId,founderUid}=config;
-  if(!projectId||projectId.trim()!==projectId||/\s/.test(projectId)||
-    !founderUid||founderUid.trim()!==founderUid||founderUid.length>128)
+  if(typeof projectId!=='string'||!projectId||projectId.trim()!==projectId||/\s/.test(projectId)||
+    typeof founderUid!=='string'||!founderUid||founderUid.trim()!==founderUid||founderUid.length>128)
     return {ok:false,reason:'AUTH_UNAVAILABLE'};
   let claims:unknown;
   let now:number;
@@ -59,6 +59,6 @@ export async function authenticateFounderToken(
     return {ok:false,reason:'MFA_REQUIRED'};
   if(now-authTime>FOUNDER_FRESHNESS_SECONDS)return {ok:false,reason:'REAUTH_REQUIRED'};
   const principal:FounderPrincipal=Object.freeze({kind:'founder',provider:'firebase:'+projectId,subject:founderUid});
-  minted.set(principal,{authTime,expiresAt:exp});
+  minted.set(principal,{authTime,issuedAt:iat,expiresAt:exp});
   return {ok:true,principal};
 }
