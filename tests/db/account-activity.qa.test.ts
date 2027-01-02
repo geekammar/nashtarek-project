@@ -129,6 +129,7 @@ test('B13: a verified buyer sees only their own commitments across users, groups
   const bInA = await commitOk(buyerB.principal, privateA, 3);
   const bLocked = await insertCommitmentFixture(pool(), publicB, buyerB.userId, { quantity: 1, status: 'LOCKED' });
   const bInDual = await insertCommitmentFixture(pool(), dualGroup, buyerB.userId, { quantity: 2 });
+  const bystander = await resolvedBuyer(pool(), 'b13-iso-none');
 
   const before = await snapshotCounts(pool());
   const pageA = expectPageOk(await commitments(buyerA.principal, { limit: 50 }), 'buyer A page');
@@ -160,7 +161,6 @@ test('B13: a verified buyer sees only their own commitments across users, groups
     'cursor continuation must not change ownership isolation',
   );
 
-  const bystander = await resolvedBuyer(pool(), 'b13-iso-none');
   const emptyCommitments = expectPageOk(await commitments(bystander.principal, {}), 'unrelated commitments');
   const emptyOrganized = expectPageOk(await organized(bystander.principal, {}), 'unrelated organized');
   assert.deepEqual(emptyCommitments.items, []);
@@ -250,7 +250,7 @@ test('B13: an empty legitimate account reads exactly [] with a null cursor; poli
     const paused = expectPageOk(await commitments(buyer.principal, {}), 'paused intake history');
     assert.equal(paused.items.length, 1, 'intake pause must not gate reading existing history');
 
-    await pool.query('delete from platform_policy where id = 1');
+    await pool().query('delete from platform_policy where id = 1');
     const withoutPolicy = expectPageOk(await commitments(buyer.principal, {}), 'missing policy history');
     assert.equal(withoutPolicy.items.length, 1, 'missing policy must not gate reading existing history');
     const organizedWithoutPolicy = expectPageOk(await organized(buyer.principal, {}), 'missing policy organized');
@@ -362,6 +362,7 @@ test('B13: committed terms stay pinned after a synthetic terms bump while the or
   if (skipReason) return t.skip(skipReason);
   const owner = await resolvedBuyer(pool(), 'b13-pin-org');
   const buyer = await resolvedBuyer(pool(), 'b13-pin-buyer');
+  const buyerTwo = await resolvedBuyer(pool(), 'b13-pin-buyer-two');
   const group = await fixtureGroup(pool(), owner.userId, {
     productName: 'qa b13 committed product', capacityUnits: 10, minimumUnits: 1,
   });
@@ -379,7 +380,7 @@ test('B13: committed terms stay pinned after a synthetic terms bump while the or
 
   const bumped = await bumpTermsVersion(pool(), group);
   await setCommittedProductName(pool(), group.groupId, 2, 'qa b13 current product');
-  const second = await commitOk(buyer.principal, bumped, 3);
+  const second = await commitOk(buyerTwo.principal, bumped, 3);
 
   const afterBuyer = expectPageOk(await commitments(buyer.principal, { limit: 50 }), 'buyer after bump');
   const pinned = afterBuyer.items.find((item) => item.commitmentId === first.commitmentId);
@@ -414,8 +415,9 @@ test('B13: committed terms stay pinned after a synthetic terms bump while the or
   assert.equal(finalItem.termsVersion, 2);
 
   const finalBuyer = expectPageOk(await commitments(buyer.principal, { limit: 50 }), 'buyer after close');
+  const finalBuyerTwo = expectPageOk(await commitments(buyerTwo.principal, { limit: 50 }), 'buyer two after close');
   const finalPinned = finalBuyer.items.find((item) => item.commitmentId === first.commitmentId);
-  const locked = finalBuyer.items.find((item) => item.commitmentId === second.commitmentId);
+  const locked = finalBuyerTwo.items.find((item) => item.commitmentId === second.commitmentId);
   if (!finalPinned || !locked) assert.fail('both historical rows must survive closing');
   assert.equal(finalPinned.status, 'CANCELLED', 'closing cancels the old-version commitment without repricing it');
   assert.equal(finalPinned.termsVersion, 1);
@@ -440,16 +442,20 @@ test('B13: the commitment DTO exposes exactly the allowlisted keys with no ident
   assert.equal(contactRow.rowCount, 1, 'contact fixture unavailable');
 
   const page = expectPageOk(await commitments(buyer.principal, { limit: 50 }), 'dto page');
-  assert.deepEqual(page.items.map((item) => item.commitmentId).sort(), [own.commitmentId, foreign].sort());
+  assert.deepEqual(page.items.map((item) => item.commitmentId), [own.commitmentId],
+    'the buyer page carries exactly their own commitment, never the foreign one');
+  const otherPage = expectPageOk(await commitments(other.principal, { limit: 50 }), 'other dto page');
+  assert.deepEqual(otherPage.items.map((item) => item.commitmentId), [foreign]);
+  assert.equal((await commitmentRow(pool(), foreign))?.buyer_id, other.userId, 'foreign fixture is the other account row');
   for (const item of page.items) {
     assert.deepEqual(Object.keys(item).sort(), COMMITMENT_DTO_KEYS, 'exact allowlisted DTO keys');
     assert.equal('buyerId' in item, false, 'no buyer id field');
     assert.equal('organizerId' in item, false, 'no organizer id field');
     for (const key of ['unitPricePiastres', 'receiptFeePiastres', 'totalPiastres', 'quantity', 'termsVersion']) {
-      assert.equal(typeof item[key], 'number', `${key} must be a number`);
+      assert.equal(typeof (item as unknown as Record<string, unknown>)[key], 'number', `${key} must be a number`);
     }
   }
-  await assertNoLeak([page, own.quote],
+  await assertNoLeak([page, otherPage, own.quote],
     [organizer.userId, buyer.userId, other.userId, group.token, group.tokenDigest,
       buyer.principal.provider, buyer.principal.subject, buyerContact.phone, buyerContact.name,
       contactRow.rows[0].encrypted_payload.slice(0, 24)], 'commitment DTO');
@@ -498,12 +504,12 @@ test('B13: commitment pagination honors the default 20, the 1 and 50 bounds, the
   const group = await openPrivateGroup(pool(), { capacityUnits: 50 });
   const rows: Array<{ id: string; at: string }> = [];
   for (let index = 1; index <= 19; index += 1) {
-    const id = await insertCommitmentFixture(pool(), group, buyer.userId, { quantity: 1 });
+    const id = await insertCommitmentFixture(pool(), group, buyer.userId, { quantity: 1, status: 'WITHDRAWN' });
     await setCommitmentTimestamps(pool(), id, microTimestamp(index));
     rows.push({ id, at: microTimestamp(index) });
   }
   for (let index = 0; index < 2; index += 1) {
-    const id = await insertCommitmentFixture(pool(), group, buyer.userId, { quantity: 1 });
+    const id = await insertCommitmentFixture(pool(), group, buyer.userId, { quantity: 1, status: 'WITHDRAWN' });
     await setCommitmentTimestamps(pool(), id, microTimestamp(500));
     rows.push({ id, at: microTimestamp(500) });
   }
@@ -584,8 +590,8 @@ test('B13: cross-account and forged cursors never bypass ownership; malformed in
   const group = await openPrivateGroup(pool(), { capacityUnits: 20 });
   const a1 = await insertCommitmentFixture(pool(), group, buyerA.userId, { quantity: 1 });
   const b1 = await insertCommitmentFixture(pool(), group, buyerB.userId, { quantity: 1 });
-  const a2 = await insertCommitmentFixture(pool(), group, buyerA.userId, { quantity: 1 });
-  const b2 = await insertCommitmentFixture(pool(), group, buyerB.userId, { quantity: 1 });
+  const a2 = await insertCommitmentFixture(pool(), group, buyerA.userId, { quantity: 1, status: 'WITHDRAWN' });
+  const b2 = await insertCommitmentFixture(pool(), group, buyerB.userId, { quantity: 1, status: 'WITHDRAWN' });
   await setCommitmentTimestamps(pool(), a1, microTimestamp(100));
   await setCommitmentTimestamps(pool(), b1, microTimestamp(200));
   await setCommitmentTimestamps(pool(), a2, microTimestamp(300));
@@ -715,7 +721,7 @@ test('B13: aggregates count only current-version CONFIRMED and LOCKED rows while
   const oldVersion = await insertCommitmentFixture(pool(), group, buyerOne.userId, { quantity: 2, termsVersion: 1 });
   await insertCommitmentFixture(pool(), bumped, buyerTwo.userId, { quantity: 3, status: 'CONFIRMED' });
   await insertCommitmentFixture(pool(), bumped, buyerOne.userId, { quantity: 4, status: 'WITHDRAWN' });
-  await insertCommitmentFixture(pool(), bumped, buyerTwo.userId, { quantity: 5, status: 'LOCKED' });
+  await insertCommitmentFixture(pool(), bumped, buyerOne.userId, { quantity: 5, status: 'LOCKED' });
   await insertCommitmentFixture(pool(), bumped, buyerOne.userId, { quantity: 1, status: 'CANCELLED' });
 
   const page = expectPageOk(await organized(owner.principal, { limit: 50 }), 'aggregate page');
@@ -732,7 +738,7 @@ test('B13: aggregates count only current-version CONFIRMED and LOCKED rows while
   assert.equal(oldRow.quantity, 2);
   assert.equal(oldRow.status, 'CONFIRMED');
   const statuses = buyerPage.items.map((item) => item.status).sort();
-  assert.deepEqual(statuses, ['CANCELLED', 'CONFIRMED', 'WITHDRAWN'], 'all buyer one rows readable');
+  assert.deepEqual(statuses, ['CANCELLED', 'CONFIRMED', 'LOCKED', 'WITHDRAWN'], 'all buyer one rows readable');
   await assertNoLeak([page, buyerPage], [buyerTwo.userId, group.token], 'aggregate pages');
 });
 

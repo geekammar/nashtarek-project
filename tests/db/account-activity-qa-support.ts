@@ -78,7 +78,7 @@ export async function fixtureGroup(pool: Pool, organizerId: string, options: Fix
        INSERT INTO current_group_terms (group_id, version) SELECT group_id, 1 FROM t RETURNING group_id
      ), link AS (
        INSERT INTO private_group_links (group_id, token_digest)
-       SELECT group_id, $9 FROM t WHERE $10::text IS NOT NULL RETURNING group_id
+       SELECT group_id, $9 FROM t WHERE $9::text IS NOT NULL RETURNING group_id
      )
      SELECT group_id AS id FROM pointer`,
     [organizerId, visibility, productName, minimumUnits, capacityUnits, unitPricePiastres,
