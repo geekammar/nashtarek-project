@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   pgTable, pgEnum, uuid, text, integer, bigint, boolean, timestamp,
-  primaryKey, foreignKey, check, uniqueIndex, index,
+  primaryKey, foreignKey, check, uniqueIndex, index, jsonb,
 } from 'drizzle-orm/pg-core';
 
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -56,6 +56,24 @@ export const platformPolicy = pgTable('platform_policy', {
   check('policy_singleton', sql`${t.id} = 1`),
   check('policy_version_positive', sql`${t.version} > 0`),
   check('policy_guest_guard', sql`${t.buyerMode} <> 'guest' or ${t.guestPilotEnabled}`),
+]);
+
+// Append-only at the service boundary. The founder identity is recorded as a
+// namespaced fingerprint, never a token, email, phone or raw Firebase subject.
+export const platformPolicyAudit = pgTable('platform_policy_audit', {
+  toVersion: integer('to_version').primaryKey(),
+  fromVersion: integer('from_version').notNull(),
+  beforePolicy: jsonb('before_policy').notNull(),
+  afterPolicy: jsonb('after_policy').notNull(),
+  actorFingerprint: text('actor_fingerprint').notNull(),
+  changedAt: time('changed_at').notNull().defaultNow(),
+}, t => [
+  check('policy_audit_version_step', sql`${t.fromVersion} > 0 and ${t.toVersion}::bigint = ${t.fromVersion}::bigint + 1`),
+  check('policy_audit_actor_format', sql`${t.actorFingerprint} ~ '^[0-9a-f]{64}$'`),
+  check('policy_audit_snapshot_versions', sql`jsonb_typeof(${t.beforePolicy}) = 'object'
+    and jsonb_typeof(${t.afterPolicy}) = 'object'
+    and (${t.beforePolicy}->>'version') is not distinct from ${t.fromVersion}::text
+    and (${t.afterPolicy}->>'version') is not distinct from ${t.toVersion}::text`),
 ]);
 
 export const groups = pgTable('groups', {
