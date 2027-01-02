@@ -610,16 +610,16 @@ test('B13: cross-account and forged cursors never bypass ownership; malformed in
   assert.deepEqual(pageOfBWithACursor.items.map((item) => item.commitmentId), [b1],
     'a foreign cursor stays a position, never an authorization change');
 
-  const forgedFuture = expectPageOk(await commitments(buyerA.principal, {
+  const forgedLater = expectPageOk(await commitments(buyerA.principal, {
     limit: 50, cursor: { createdAt: '2027-03-04T05:06:08.000000Z', id: randomUUID() },
-  }), 'forged future cursor');
-  assert.deepEqual(forgedFuture.items, []);
-  assert.equal(forgedFuture.nextCursor, null);
-  const forgedPast = expectPageOk(await commitments(buyerA.principal, {
+  }), 'forged later cursor');
+  assert.deepEqual(forgedLater.items.map((item) => item.commitmentId), [a2, a1],
+    'a forged later cursor returns only the caller rows older than it, in the stable order');
+  const forgedEarlier = expectPageOk(await commitments(buyerA.principal, {
     limit: 50, cursor: { createdAt: '2027-03-04T05:06:06.000000Z', id: randomUUID() },
-  }), 'forged past cursor');
-  assert.deepEqual(forgedPast.items.map((item) => item.commitmentId), [a2, a1],
-    'a forged valid cursor returns only the caller rows in the stable order');
+  }), 'forged earlier cursor');
+  assert.deepEqual(forgedEarlier.items, []);
+  assert.equal(forgedEarlier.nextCursor, null);
 
   const before = await snapshotCounts(pool());
   const malformedCursors: ReadonlyArray<[string, AccountPageCursor]> = [
